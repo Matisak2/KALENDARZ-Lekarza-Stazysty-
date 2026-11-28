@@ -1,8 +1,9 @@
-// Karta czasu pracy – podgląd i PDF (druk przeglądarki: na iPhonie „Udostępnij → Zapisz w Plikach”).
+// Karta czasu pracy – podgląd i plik PDF (js/pdf.js: na iPhonie okno „Udostępnij” → Zapisz w Plikach / Mail).
 import { buildTimesheet, buildAttendance, hm } from './timesheet.js';
 import { dutySheetHtml } from './duties-ui.js';
 import { esc } from './blocks-ui.js';
 import { todayIso } from './dates.js';
+import { savePdf } from './pdf.js';
 
 let curYm = null;
 
@@ -125,12 +126,12 @@ export function openTimesheet(state, today, ctx, ym) {
           <div class="cal-nav ts-nav"><button class="round" data-m="-1">‹</button><b>${esc(k.monthLabel)}</b><button class="round" data-m="1">›</button></div>
           <div class="row2"><label>Imię i nazwisko<input data-p="name" value="${esc(state.settings.personal?.name || '')}" placeholder="zapisze się tylko u Ciebie"></label>
             <label>Komórka<input data-p="unit" value="${esc(state.settings.personal?.unit || 'LEKARZ STAŻYSTA')}"></label></div>
-          <p class="hint small">Karta wypełnia się z kalendarza: dni pracy 8.00–15.35 (7 h 35 min), urlop (UW), L4, kursy, święta i dyżury. Sprawdź podgląd i stuknij <b>PDF</b> → na iPhonie „Udostępnij” → „Zapisz w Plikach” albo wyślij mailem.
+          <p class="hint small">Karta wypełnia się z kalendarza: dni pracy 8.00–15.35 (7 h 35 min), urlop (UW), L4, kursy, święta i dyżury. Sprawdź podgląd i stuknij <b>PDF</b> – aplikacja utworzy plik i otworzy okno „Udostępnij” (Zapisz w Plikach, Mail, AirDrop); na komputerze plik się pobierze.
           ${gen ? `<br>Ostatnio wygenerowana: ${gen}.` : ''}</p>
           ${k.warnings.map((w) => `<div class="imp-row warn">⚠️ ${esc(w)}</div>`).join('')}
           <div class="card-label" style="margin-top:12px">Komplet do Kadr (${esc(k.monthLabel)})</div>
-          <button class="btn primary" data-pack>🖨 Wszystko naraz: karta czasu pracy + karta dyżurów + lista obecności</button>
-          <div class="quick two"><button class="btn" data-print-duty>🖨 Karta dyżurów</button><button class="btn" data-print-att>🖨 Lista obecności</button></div>
+          <button class="btn primary" data-pack>📄 Wszystko naraz (PDF): karta czasu pracy + karta dyżurów + lista obecności</button>
+          <div class="quick two"><button class="btn" data-print-duty>📄 Karta dyżurów</button><button class="btn" data-print-att>📄 Lista obecności</button></div>
           <p class="hint small">Lista obecności wg wzoru USK2 (Wydanie 5): Twoje imię i nazwisko w kolumnie 1, w dniu nieobecności kod (UW, ZL, SZ…), dni wolne zacienione. Miejsca na podpisy i pieczątkę są puste.</p>
         </div>
         <div class="ts-preview">${timesheetHtml(k)}</div>
@@ -147,17 +148,16 @@ export function openTimesheet(state, today, ctx, ym) {
     const label = `${MON[Number(curYm.slice(5)) - 1]} ${curYm.slice(0, 4)}`;
     if (e.target.closest('[data-pack]')) {
       mark();
-      const page = (h) => `<div class="print-page">${h}</div>`;
-      printHtml(page(timesheetHtml(buildTimesheet(state, curYm))) + page(dutySheetHtml(state, curYm)) + page(attendanceHtml(buildAttendance(state, curYm))), `Dokumenty ${label}`);
+      savePdf([timesheetHtml(buildTimesheet(state, curYm)), dutySheetHtml(state, curYm), attendanceHtml(buildAttendance(state, curYm))], `Dokumenty ${label}`, ctx.toast);
       return draw();
     }
-    if (e.target.closest('[data-print-duty]')) return printHtml(dutySheetHtml(state, curYm), `Karta dyżurów ${label}`);
-    if (e.target.closest('[data-print-att]')) return printHtml(attendanceHtml(buildAttendance(state, curYm)), `Lista obecności ${label}`);
+    if (e.target.closest('[data-print-duty]')) return savePdf(dutySheetHtml(state, curYm), `Karta dyżurów ${label}`, ctx.toast);
+    if (e.target.closest('[data-print-att]')) return savePdf(attendanceHtml(buildAttendance(state, curYm)), `Lista obecności ${label}`, ctx.toast);
     if (e.target.closest('[data-print]')) {
       const k = buildTimesheet(state, curYm);
       state.timesheets = { ...(state.timesheets || {}), [curYm]: { ...(state.timesheets?.[curYm] || {}), generatedAt: todayIso() } };
       ctx.save();
-      printHtml(timesheetHtml(k), `Karta czasu pracy ${k.monthLabel}`);
+      savePdf(timesheetHtml(k), `Karta czasu pracy ${k.monthLabel}`, ctx.toast);
       draw();
     }
   });
@@ -171,15 +171,3 @@ export function openTimesheet(state, today, ctx, ym) {
   draw();
 }
 
-/** Druk do PDF: tymczasowo pokazujemy tylko kartę i wywołujemy okno drukowania. */
-export function printHtml(html, title) {
-  let pr = document.getElementById('print-root');
-  if (!pr) { pr = document.createElement('div'); pr.id = 'print-root'; document.body.appendChild(pr); }
-  pr.innerHTML = html;
-  const old = document.title;
-  document.title = title;
-  document.body.classList.add('printing');
-  const done = () => { document.body.classList.remove('printing'); document.title = old; window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  setTimeout(() => { window.print(); setTimeout(done, 1500); }, 50);
-}

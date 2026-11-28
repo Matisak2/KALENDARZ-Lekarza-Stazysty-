@@ -3,7 +3,7 @@ import { dutyMonth, dutyRoomOn, dutyTotals, fmtHM, proposeDuties, proposalShortf
 import { buildDutiesIcs } from './ics.js';
 import { dutyPay } from './timesheet.js';
 import { download } from './more-ui.js';
-import { printHtml } from './timesheet-ui.js';
+import { savePdf } from './pdf.js';
 import { fmtDayShort, fmtLong, MONTHS } from './dates.js';
 import { esc, helpBox } from './blocks-ui.js';
 
@@ -116,7 +116,7 @@ export function renderDuties(state, today, ym) {
       <button class="btn primary add-ev" data-new-duty="${defDate}">＋ Dodaj dyżur</button>
       <div class="quick two">
         <button class="btn" data-duty-propose="${ym}" ${m.left > 0 ? '' : 'disabled'}>✨ Zaproponuj dyżury</button>
-        <button class="btn" data-duty-sheet="${ym}">🖨 Karta dyżurów</button>
+        <button class="btn" data-duty-sheet="${ym}">📄 Karta dyżurów (PDF)</button>
       </div>
       ${m.warnings.length ? `<div class="card fade todo-card"><div class="card-label">Uwaga</div>
         ${m.warnings.map((w) => `<div class="todo ${w.level}"><div class="todo-ic">⚠️</div><div class="grow"><div class="t">${esc(w.text)}</div></div></div>`).join('')}</div>` : ''}
@@ -330,6 +330,6 @@ export function dutySheetHtml(state, ym) {
   </div>`;
 }
 
-export function printDutySheet(state, ym) {
-  printHtml(dutySheetHtml(state, ym), `Karta dyżurów ${MONTHS_NOM[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`);
+export function printDutySheet(state, ym, toast) {
+  return savePdf(dutySheetHtml(state, ym), `Karta dyżurów ${MONTHS_NOM[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`, toast);
 }

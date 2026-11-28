@@ -55,6 +55,9 @@ Pokazuje bloki stażu, dni robocze, święta, urlop, kursy OIL, odrabianie, dyż
   Powtórki na Dziś („Plan na dziś”) i w LEK → Plan. Dni L4/opieki = 0 h nauki (`studyDays` kind 'sick').
 - `js/specs.js` + `data/nabory.json` (generuje `python3 scripts/nabory.py` z PDF-ów CMKP; wymaga pdftotext). Próg = min. wynik zakwalifikowanych, gdy miejsca obsadzone.
 - `js/timesheet.js` (karta czasu pracy wg wzoru USK2: zapis „7,35” = 7 h 35 min, sumy „166.50”; ostrzeżenia `warnings`; `buildAttendance` – lista obecności; `dutyPay`) + `js/timesheet-ui.js` (okno „Dokumenty za miesiąc”: podgląd, PDF karty, karta dyżurów, lista obecności – kopia wzoru USK2 Wydanie 5 (`attendanceHtml`: stażysta w kolumnie 1, kod nieobecności w dniu nieobecności, dni wolne zacienione; bez przykładowego czerwonego tekstu ze wzoru – cały druk na czarno) i „wszystko naraz”). Imię i nazwisko w `settings.personal`, pensja w `settings.pay` – tylko lokalnie.
+- `js/pdf.js` – przyciski PDF tworzą prawdziwy plik A4 (html2canvas + jsPDF z `js/vendor`, MIT, ładowane przy pierwszym użyciu, w SHELL),
+  potem okno „Udostępnij” (iPhone: Zapisz w Plikach/Mail) albo pobranie; gdy iPhone wymaga ponownego stuknięcia – pasek „📄 PDF gotowy”.
+  Nie używamy `window.print()` (w aplikacji z ekranu głównego iPhone'a nie działa). Nazwa pliku bez polskich znaków (`pdfFileName`).
 - `js/letters.js` (szablony: wniosek urlopowy, informacja o L4, zgoda koordynatora i informacja do Kadr o stażu poza USK2, mail z dokumentami) + `js/letters-ui.js` (Kopiuj / e-mail / PDF). Wejścia: Więcej, okno urlopu/L4, przyciski „✉️ Pismo” i „🖨 Druki” na Dziś.
 - `js/cases.js` + `js/cases-ui.js` – przypadki z oddziału (`state.cases`, bez danych pacjenta; `patientDataWarnings` ostrzega przed PESEL, telefonem, adresem, nazwiskiem).
 - `hrDeadlines(state)` (engine) – terminy Kadr na cały staż: XI–XII 2026 z e-maili, dalej 3. dzień roboczy następnego miesiąca (do potwierdzenia w Kadrach).

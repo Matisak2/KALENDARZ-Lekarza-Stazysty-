@@ -1,6 +1,6 @@
 // Okno „Pisma i maile”: wybór szablonu, dane z aplikacji, podgląd → Kopiuj / E-mail / Drukuj (PDF).
 import { LETTERS, letter } from './letters.js';
-import { printHtml } from './timesheet-ui.js';
+import { savePdf } from './pdf.js';
 import { esc } from './blocks-ui.js';
 import { fmtShort } from './dates.js';
 
@@ -41,7 +41,7 @@ export function openLetters(state, ctx, preset = {}) {
       <div class="quick three">
         <button class="btn" data-lt-copy>📋 Kopiuj</button>
         <button class="btn" data-lt-mail>✉️ E-mail</button>
-        <button class="btn" data-lt-print>🖨 PDF</button>
+        <button class="btn" data-lt-print>📄 PDF</button>
       </div>
       <p class="hint small">To propozycja treści – sprawdź ją przed wysłaniem. Kadry mogą mieć własny druk (np. wniosku urlopowego) – wtedy przepisz dane.</p>
       </div></div>`;
@@ -54,7 +54,7 @@ export function openLetters(state, ctx, preset = {}) {
     } else if (e.target.closest('[data-lt-mail]')) {
       location.href = `mailto:?subject=${encodeURIComponent(L.subject)}&body=${encodeURIComponent(L.body)}`;
     } else if (e.target.closest('[data-lt-print]')) {
-      printHtml(`<div class="letter-print"><pre>${esc(L.body)}</pre></div>`, L.title);
+      savePdf(`<div class="letter-print"><pre>${esc(L.body)}</pre></div>`, L.title, ctx.toast);
     }
   });
   root.addEventListener('change', (e) => {

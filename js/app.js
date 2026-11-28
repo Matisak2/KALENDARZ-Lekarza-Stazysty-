@@ -586,7 +586,7 @@ app.addEventListener('click', (e) => {
   const dp = e.target.closest('[data-duty-propose]');
   if (dp) return openDutyProposal(state, dp.dataset.dutyPropose, ctx);
   const ds = e.target.closest('[data-duty-sheet]');
-  if (ds) return printDutySheet(state, ds.dataset.dutySheet);
+  if (ds) return printDutySheet(state, ds.dataset.dutySheet, toast);
   const nd = e.target.closest('[data-new-duty]');
   if (nd) return openDutyEditor(state, { date: nd.dataset.newDuty }, ctx);
   const ed = e.target.closest('[data-edit-duty]');
