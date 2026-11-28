@@ -4,6 +4,7 @@ import { buildDutiesIcs } from './ics.js';
 import { dutyPay } from './timesheet.js';
 import { download } from './more-ui.js';
 import { savePdf } from './pdf.js';
+import { dyzuryCanvas } from './forms.js';
 import { fmtDayShort, fmtLong, MONTHS } from './dates.js';
 import { esc, helpBox } from './blocks-ui.js';
 
@@ -331,5 +332,5 @@ export function dutySheetHtml(state, ym) {
 }
 
 export function printDutySheet(state, ym, toast) {
-  return savePdf(dutySheetHtml(state, ym), `Karta dyżurów ${MONTHS_NOM[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`, toast);
+  return savePdf(() => dyzuryCanvas(state, ym), `Karta dyżurów ${MONTHS_NOM[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`, toast);
 }

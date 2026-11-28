@@ -4,6 +4,7 @@ import { dutySheetHtml } from './duties-ui.js';
 import { esc } from './blocks-ui.js';
 import { todayIso } from './dates.js';
 import { savePdf } from './pdf.js';
+import { kartaCanvas, listaCanvas, dyzuryCanvas } from './forms.js';
 
 let curYm = null;
 
@@ -148,16 +149,16 @@ export function openTimesheet(state, today, ctx, ym) {
     const label = `${MON[Number(curYm.slice(5)) - 1]} ${curYm.slice(0, 4)}`;
     if (e.target.closest('[data-pack]')) {
       mark();
-      savePdf([timesheetHtml(buildTimesheet(state, curYm)), dutySheetHtml(state, curYm), attendanceHtml(buildAttendance(state, curYm))], `Dokumenty ${label}`, ctx.toast);
+      savePdf([() => kartaCanvas(state, curYm), () => dyzuryCanvas(state, curYm), () => listaCanvas(state, curYm)], `Dokumenty ${label}`, ctx.toast);
       return draw();
     }
-    if (e.target.closest('[data-print-duty]')) return savePdf(dutySheetHtml(state, curYm), `Karta dyżurów ${label}`, ctx.toast);
-    if (e.target.closest('[data-print-att]')) return savePdf(attendanceHtml(buildAttendance(state, curYm)), `Lista obecności ${label}`, ctx.toast);
+    if (e.target.closest('[data-print-duty]')) return savePdf(() => dyzuryCanvas(state, curYm), `Karta dyżurów ${label}`, ctx.toast);
+    if (e.target.closest('[data-print-att]')) return savePdf(() => listaCanvas(state, curYm), `Lista obecności ${label}`, ctx.toast);
     if (e.target.closest('[data-print]')) {
       const k = buildTimesheet(state, curYm);
       state.timesheets = { ...(state.timesheets || {}), [curYm]: { ...(state.timesheets?.[curYm] || {}), generatedAt: todayIso() } };
       ctx.save();
-      savePdf(timesheetHtml(k), `Karta czasu pracy ${k.monthLabel}`, ctx.toast);
+      savePdf(() => kartaCanvas(state, curYm), `Karta czasu pracy ${k.monthLabel}`, ctx.toast);
       draw();
     }
   });

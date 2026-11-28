@@ -35,7 +35,8 @@ export function pdfFileName(title) {
 }
 
 /**
- * Tworzy PDF (Blob) z listy stron HTML. Każda strona trafia na osobną kartkę A4 (pomniejszona, jeśli jest dłuższa).
+ * Tworzy PDF (Blob) z listy stron: HTML (zdjęcie strony, pomniejszone, jeśli dłuższe) albo canvas / funkcja zwracająca canvas
+ * (wzory USK2 z js/forms.js – cała kartka A4 1:1).
  */
 export async function makePdf(pages) {
   await loadLibs();
@@ -47,7 +48,14 @@ export async function makePdf(pages) {
   document.body.appendChild(host);
   try {
     for (let i = 0; i < pages.length; i++) {
-      host.innerHTML = `<div class="pdf-page">${pages[i]}</div>`;
+      // Strona wzoru USK2 (js/forms.js): gotowy obraz całej kartki A4 – 1:1, bez marginesów
+      const pg = typeof pages[i] === 'function' ? await pages[i]() : pages[i];
+      if (pg && pg.getContext) {
+        if (i) pdf.addPage();
+        pdf.addImage(pg.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, A4_W, A4_H);
+        continue;
+      }
+      host.innerHTML = `<div class="pdf-page">${pg}</div>`;
       host.style.width = `${PX_W}px`;
       const wide = host.firstElementChild.scrollWidth;
       if (wide > PX_W) host.style.width = `${wide}px`; // nic nie może zostać ucięte

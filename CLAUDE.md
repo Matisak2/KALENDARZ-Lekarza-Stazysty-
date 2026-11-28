@@ -55,6 +55,11 @@ Pokazuje bloki stażu, dni robocze, święta, urlop, kursy OIL, odrabianie, dyż
   Powtórki na Dziś („Plan na dziś”) i w LEK → Plan. Dni L4/opieki = 0 h nauki (`studyDays` kind 'sick').
 - `js/specs.js` + `data/nabory.json` (generuje `python3 scripts/nabory.py` z PDF-ów CMKP; wymaga pdftotext). Próg = min. wynik zakwalifikowanych, gdy miejsca obsadzone.
 - `js/timesheet.js` (karta czasu pracy wg wzoru USK2: zapis „7,35” = 7 h 35 min, sumy „166.50”; ostrzeżenia `warnings`; `buildAttendance` – lista obecności; `dutyPay`) + `js/timesheet-ui.js` (okno „Dokumenty za miesiąc”: podgląd, PDF karty, karta dyżurów, lista obecności – kopia wzoru USK2 Wydanie 5 (`attendanceHtml`: stażysta w kolumnie 1, kod nieobecności w dniu nieobecności, dni wolne zacienione; bez przykładowego czerwonego tekstu ze wzoru – cały druk na czarno) i „wszystko naraz”). Imię i nazwisko w `settings.personal`, pensja w `settings.pay` – tylko lokalnie.
+- `js/forms.js` – druki USK2 1:1 ze wzorów Kadr (karta czasu pracy, karta dyżurów, lista obecności): tło = wydruk oryginału
+  (`img/forms/*.png`, 300 dpi), dane wpisywane w zmierzone komórki (`js/forms-geo.js`, mm na A4), czcionka „Wzory Sans”
+  (= Carlito, metrycznie Calibri; OFL, `fonts/`), zacienienie #E46C0A (Excel „Pomarańczowy, Akcent 6, ciemniejszy 25%”).
+  Czerwone linie/ramki i przykładowe wpisy we wzorach to adnotacje Kadr – usunięte. Tło i pomiary generuje
+  `python3 scripts/forms.py <folder z oryginałami>` (LibreOffice, pdftoppm, openpyxl, Pillow) – oryginały wzorów NIE są w repo.
 - `js/pdf.js` – przyciski PDF tworzą prawdziwy plik A4 (html2canvas + jsPDF z `js/vendor`, MIT, ładowane przy pierwszym użyciu, w SHELL),
   potem okno „Udostępnij” (iPhone: Zapisz w Plikach/Mail) albo pobranie; gdy iPhone wymaga ponownego stuknięcia – pasek „📄 PDF gotowy”.
   Nie używamy `window.print()` (w aplikacji z ekranu głównego iPhone'a nie działa). Nazwa pliku bez polskich znaków (`pdfFileName`).
