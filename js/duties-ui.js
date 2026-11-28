@@ -314,7 +314,7 @@ export function dutySheetHtml(state, ym) {
   const n = Math.max(10, duties.length);
   const rows = Array.from({ length: n }, (_, i) => {
     const x = duties[i];
-    return `<tr><td class="c lp">${i + 1}</td><td>${x ? `${x.date.slice(8)}.${x.date.slice(5, 7)}.` : ''}</td><td class="c">${x ? hcomma(Number(x.minutes)) : ''}</td><td></td></tr>`;
+    return `<tr><td class="c lp">${i + 1}</td><td>${x ? `${x.date.slice(8)}.${x.date.slice(5, 7)}.${x.date.slice(0, 4)}` : ''}</td><td class="c">${x ? hcomma(Number(x.minutes)) : ''}</td><td></td></tr>`;
   }).join('');
   const total = duties.reduce((a, x) => a + Number(x.minutes || 0), 0);
   const name = state.settings.personal?.name || '';

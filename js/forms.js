@@ -175,7 +175,7 @@ export async function dyzuryCanvas(state, ym) {
   duties.slice(0, 10).forEach((x, i) => {
     const y = rows[1 + i];
     const h = rows[2 + i] - y;
-    text(ctx, `${x.date.slice(8)}.${x.date.slice(5, 7)}.`, [cols[1], y, cols[2] - cols[1], h], { ...o, align: 'center', valign: 'center' });
+    text(ctx, `${x.date.slice(8)}.${x.date.slice(5, 7)}.${x.date.slice(0, 4)}`, [cols[1], y, cols[2] - cols[1], h], { ...o, align: 'center', valign: 'center' });
     text(ctx, hc(Number(x.minutes || 0)), [cols[2], y, cols[3] - cols[2], h], { ...o, align: 'center', valign: 'center' });
   });
   const total = duties.reduce((s, x) => s + Number(x.minutes || 0), 0);
