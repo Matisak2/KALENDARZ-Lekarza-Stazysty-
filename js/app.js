@@ -293,12 +293,13 @@ function weekCard(sum) {
       <span class="wk-l">${ic[d.kind]} ${esc(d.label)}</span>
       ${d.duties.length ? `<span class="wk-du">🌙 ${d.duties.map((x) => fmtHM(x.minutes)).join(', ')}</span>` : ''}</div>`).join('');
   const value = `${w.workdays} ${plural(w.workdays, 'dzień pracy', 'dni pracy', 'dni pracy')}${w.dutyMin ? ` · 🌙 ${fmtHM(w.dutyMin)}` : ''}`;
-  return fold('tydzien', '🗓', 'var(--c-blue)', 'Ten tydzień', value, `<div class="week-card">
-    <div class="fold-sub">${fmtShort(w.start)}–${fmtShort(w.end)}</div>
+  // Zawsze rozwinięta, zaraz pod kartą „Teraz” (decyzja właściciela)
+  return `<div class="card fade week-card">
+    <div class="card-label">🗓 Ten tydzień · ${fmtShort(w.start)}–${fmtShort(w.end)} · ${value}</div>
     ${rows}
     ${lessons ? `<div class="wk-items"><div>🎓 ${lessons} ${plural(lessons, 'lekcja', 'lekcje', 'lekcji')} LEK w tym tygodniu</div></div>` : ''}
     ${w.items.length ? `<div class="wk-items">${w.items.map((x) => `<div>${x.icon} <b>${fmtDayShort(x.date)}</b> ${esc(x.text)}</div>`).join('')}</div>` : ''}
-  </div>`);
+  </div>`;
 }
 
 /** Gdzie 1–3 dni urlopu dają najdłuższy odpoczynek (mosty, długie weekendy). */
@@ -455,6 +456,7 @@ function renderToday() {
     <div class="desk-2">
       <div>
         ${heroCard(sum)}
+        ${weekCard(sum)}
         ${todayPlanCard(sum)}
         ${todoCard(al.filter((a) => a.level !== 'urgent'), 'Na dziś', 3)}
         ${dutyTodayCard(state, t)}
@@ -464,7 +466,7 @@ function renderToday() {
         ${nextCards(sum)}
         <div class="grid-2">${vacationCard(sum)}${lekCard(sum)}</div>
         ${(() => {
-          const rows = [weekCard(sum), progressCard(sum), reserveCard(sum), upcomingCard(sum), vacationIdeasCard(sum)].filter(Boolean);
+          const rows = [progressCard(sum), reserveCard(sum), upcomingCard(sum), vacationIdeasCard(sum)].filter(Boolean);
           return rows.length ? `<div class="card fade fold-card">${rows.join('')}</div>` : '';
         })()}
       </div>

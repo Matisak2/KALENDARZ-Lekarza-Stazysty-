@@ -925,3 +925,4 @@ details[open] > summary .fold-chev { transform: rotate(90deg); }
   .fold-v .fv-long { display: none; }
   .fold-t { font-size: 15px; }
 }
+.week-card .wk-row:first-of-type { border-top: 0; }

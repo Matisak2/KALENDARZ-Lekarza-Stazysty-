@@ -74,7 +74,7 @@ Pokazuje bloki stażu, dni robocze, święta, urlop, kursy OIL, odrabianie, dyż
   Przypomnienie o opłacie TYLKO przy „płatny” i nieopłaconym. Podejścia z ankiety bez zapisanych terminów (np. wiosna 2028) – zapisy i opłata liczone
   (`declaredLekExams`, `lekRegistrationEnd`), odhaczanie w `settings.hrDone` (`lek-reg-…`, `lek-fee-…`, `lek-date-…` – „sprawdź termin w CEM”: jesień od 1.04, wiosna od 1.09).
 - Terminy Kadr: termin z maila o dokumentach zastępuje szacunek za ten miesiąc (`hrMailCovers`); `hrDone['kp-rule']` = „3. dzień roboczy” potwierdzony w Kadrach.
-- Ekran Dziś: Pilne → Teraz → Plan na dziś → Na dziś (3 + „Pokaż jeszcze”) → dyżury → kafelki → karta rozwijanych wierszy (`fold`: Ten tydzień, Cały staż,
+- Ekran Dziś: Pilne → Teraz → Ten tydzień (zawsze rozwinięty) → Plan na dziś → Na dziś (3 + „Pokaż jeszcze”) → dyżury → kafelki → karta rozwijanych wierszy (`fold`: Cały staż,
   Rezerwa, Święta, Mosty); otwarte wiersze zapamiętane w `localStorage['kalendarz-stazysty-ui']` (wygoda, nie dane). Przypomnienie „Wyślij zmiany do Kalendarza”
   (`icsAlert`): tylko gdy eksport był używany, są zmiany i od `meta.icsSentAt` minął tydzień.
 - `js/duties-ui.js` – zakładka Dyżury (logika: `dutyMonth`, `dutyRoomOn`, `dutyTotals`, `proposeDuties`, `dutyDayIssues`, `proposalShortfall` w engine.js) + karta dyżurów do druku wg wzoru USK2 (`dutySheetHtml`).
