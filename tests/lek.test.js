@@ -374,3 +374,15 @@ test('Audyt B8: poprawione dopasowania dziedzin LEK', () => {
 test('Audyt B17: kolejność słów w nazwie kursu nie tworzy duplikatu', () => {
   assert.equal(courseKey('Kurs z ginekologii i położnictwa'), courseKey('Kurs z położnictwa i ginekologii'));
 });
+
+test('Baza (Remedium): pytania dodane dziś nie zmniejszają dzisiejszego celu; zrobione wcześniej – zmniejszają', () => {
+  const st = defaultState();
+  st.study = { courses: [], done: {} };
+  const today = '2026-11-30';
+  const sv = { examDate: '2027-02-20', finalLater: true, finalDate: '2027-09-18', hWork: 2, hDuty: 1, hWeekend: 5, hVacation: 6, base: true, baseTotal: 300 }; // przed treningowym LEK: cała baza
+  const todayBase = (survey) => buildPlan(st, { id: 'p', survey }, today, { pinToday: true }).schedule.find((d) => d.date === today).base;
+  const before = todayBase({ ...sv, baseDone: 0 });
+  assert.ok(before > 0);
+  assert.equal(todayBase({ ...sv, baseDone: 50, baseLog: { [today]: 50 } }), before); // cel dnia stoi
+  assert.ok(todayBase({ ...sv, baseDone: 50, baseLog: { '2026-11-29': 50 } }) < before); // wczorajsze – mniej do zrobienia
+});

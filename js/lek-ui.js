@@ -232,7 +232,16 @@ export function dayPlanHtml(state, b, date, { extra = true } = {}) {
   const stg = b.stages[day.stage];
   if (day.base >= 0.25 && stg?.withBase) {
     const q = Math.round((day.base * 60) / (day.perQ || 1.5));
+    const sv = activePlan(st)?.survey || {};
+    const dn = Number(sv.baseLog?.[date]) || 0;
+    const total = Number(sv.baseTotal) || b.baseTotal || 0;
+    const progress = `<div class="base-done ${!day.review && q && dn >= q ? 'ok' : ''}">${dn
+      ? `✓ Dziś zrobione: <b>${dn}</b>${!day.review && q ? ` z ok. ${q}` : ''} pytań${!day.review && q && dn >= q ? ' – cel na dziś zrobiony 🎉' : ''}`
+      : 'Dziś jeszcze nic nie dodano – po sesji w Remedium stuknij, ile pytań zrobiłeś.'}</div>
+      ${!day.review && q ? `<div class="minibar" style="--block:var(--c-course)"><div style="width:${Math.min(100, (dn / q) * 100)}%"></div></div>` : ''}
+      <small class="muted">Cała baza: ${Number(sv.baseDone) || 0}${total ? ` / ${total}` : ''} pytań zaliczonych w planie</small>`;
     rows.push(`<div class="base-row">🧩 <b>Remedium</b>: ${day.review ? `powtórki i pytania z błędami (ok. ${num(day.base)} h)` : `ok. <b>${q}</b> ${day.perQ < 1.5 ? 'pytań – kolejne przejście bazy' : 'nowych pytań z bazy CEM'} + powtórki z Remedium`}
+      ${progress}
       <div class="quick three rv-btns"><button class="btn" data-base-add="10">+10 zrobionych</button><button class="btn" data-base-add="25">+25</button><button class="btn" data-base-add="50">+50</button></div></div>`);
   } else if (day.base >= 0.25) rows.push(`<div class="base-row">🧩 Pytania do przerobionych tematów: ok. ${num(day.base)} h</div>`);
   if (day.lessons.length) rows.push(`<div class="sub">${nDone === day.lessons.length ? '✓ Lekcje na dziś zrobione' : `${nDone} z ${day.lessons.length} ${plural(day.lessons.length, 'lekcji', 'lekcji', 'lekcji')} ✓`} · plan: ${num(day.hours)} h nauki</div>`);
@@ -250,7 +259,8 @@ function next7Card(state, b, today) {
   if (!days.length) return '';
   const done = study(state).done || {};
   const rows = days.map((d) => {
-    const q = d.base >= 0.25 && b.stages[d.stage]?.withBase ? `🧩 Remedium ok. ${Math.round((d.base * 60) / (d.perQ || 1.5))} pyt.` : '';
+    const dn = d.date === today ? Number(activePlan(study(state))?.survey?.baseLog?.[today]) || 0 : 0;
+    const q = d.base >= 0.25 && b.stages[d.stage]?.withBase ? `🧩 Remedium ok. ${Math.round((d.base * 60) / (d.perQ || 1.5))} pyt.${dn ? ` (zrobione ✓ ${dn})` : ''}` : '';
     const rv = b.reviewLoad?.get(d.date) ? `🔁 ${b.reviewLoad.get(d.date)} powt.` : '';
     const ls = d.lessons.map((l) => `${l.doneToday || done[l.key] ? '✓ ' : ''}${esc(l.name)}`).join(' · ');
     return `<div class="wk ${d.review ? 'rv' : ''}"><div class="wk-h"><b>${d.date === today ? 'Dziś' : esc(fmtDayShort(d.date))}</b><span>${num(d.hours)} h${d.review ? ' · powtórka przed LEK' : ''}${d.kind === 'sick' ? ' · L4' : ''}</span></div>
@@ -287,9 +297,17 @@ export function handleBaseAdd(e, state, ctx) {
   const p = activePlan(study(state));
   if (!p) return true;
   const n = Number(el.dataset.baseAdd);
+  const day = ctx.today();
+  const log = (p.survey.baseLog = p.survey.baseLog || {});
   p.survey.baseDone = (Number(p.survey.baseDone) || 0) + n;
+  log[day] = (Number(log[day]) || 0) + n;
   ctx.save(); ctx.render();
-  ctx.toast(`+${n} pytań z bazy ✓`, () => { p.survey.baseDone = Math.max(0, (Number(p.survey.baseDone) || 0) - n); ctx.save(); ctx.render(); });
+  ctx.toast(`+${n} pytań z bazy ✓ · dziś razem ${log[day]}`, () => {
+    p.survey.baseDone = Math.max(0, (Number(p.survey.baseDone) || 0) - n);
+    log[day] = Math.max(0, (Number(log[day]) || 0) - n);
+    if (!log[day]) delete log[day];
+    ctx.save(); ctx.render();
+  });
   return true;
 }
 

@@ -575,7 +575,9 @@ export function buildPlan(state, plan, today, opts = {}) {
 
   // Etapy: do najbliższego LEK i (opcjonalnie) od niego do ostatecznego LEK
   const baseTotal = Number(survey.baseTotal) || cem?.total || 0;
-  const baseLeft = Math.max(0, baseTotal - (Number(survey.baseDone) || 0));
+  // Pytania zrobione DZIŚ (survey.baseLog[data]) nie zmniejszają dzisiejszego celu – cel dnia stoi, a postęp widać na liście dnia
+  const baseToday = pin ? Number(survey.baseLog?.[pin]) || 0 : 0;
+  const baseLeft = Math.max(0, baseTotal - Math.max(0, (Number(survey.baseDone) || 0) - baseToday));
   const mkStage = (i, from, exam, mode, withBase, basePlan, perQ = MIN_PER_Q_1, baseQ = baseLeft) => {
     const days = studyDays(state, survey, from, exam).map((d) => {
       const rv = opts.reviewHours ? Math.min(d.hours, opts.reviewHours(d.date) || 0) : 0;
