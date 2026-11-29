@@ -188,7 +188,8 @@ function planSummary(state, st, p, today) {
         <div class="val-row"><span><b>${s.baseDone || 0}</b> / ${baseTotal || '?'} pytań</span>
           <span><button class="chip" data-base-add="50">+50</button><button class="chip" data-base-add="100">+100</button><button class="chip" data-lek="edit-plan">Zmień</button></span></div>
         ${baseTotal ? `<div class="minibar" style="--block:var(--c-course)"><div style="width:${Math.min(100, ((s.baseDone || 0) / baseTotal) * 100)}%"></div></div>` : '<p class="hint small">Wpisz w ankiecie, ile pytań ma baza.</p>'}
-        <p class="hint small">${!s.baseTotal && b.baseTotal ? `Cała baza CEM (cem.edu.pl) ma ${b.baseTotal} pytań. ` : ''}Do najbliższego LEK zmieścisz jeszcze ok. ${b.baseCanDo} pytań.</p></div>` : ''}
+        ${todayBar(baseProgress(state, b, today), { label: false })}
+        <p class="hint small">${!s.baseTotal && b.baseTotal ? `Cała baza CEM (cem.edu.pl) ma ${b.baseTotal} pytań. ` : ''}Do najbliższego LEK zmieścisz jeszcze ok. ${Math.max(0, b.baseCanDo - baseProgress(state, b, today).dn)} pytań.</p></div>` : ''}
     </div><div>
       ${domainsCard(b)}
       <div class="card fade"><details class="course-list"><summary>Kolejne tygodnie (${b.weeks.length})</summary>${weeksHtml}</details></div>
@@ -209,6 +210,30 @@ function planSummary(state, st, p, today) {
 /* ---------- Plan dnia ---------- */
 
 const num = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+
+/** Postęp bazy CEM (Remedium) na dany dzień: zrobione dziś (dn), cel dnia (q, 0 = brak celu), cała baza (done/total). */
+function baseProgress(state, b, date) {
+  const sv = activePlan(study(state))?.survey || {};
+  const day = b.schedule.find((d) => d.date === date);
+  const goal = day && day.base >= 0.25 && !day.review && b.stages[day.stage]?.withBase;
+  return { dn: Number(sv.baseLog?.[date]) || 0, q: goal ? Math.round((day.base * 60) / (day.perQ || 1.5)) : 0,
+    done: Number(sv.baseDone) || 0, total: Number(sv.baseTotal) || b.baseTotal || 0 };
+}
+
+/** Pasek dnia dzisiejszego (pod paskiem całej bazy). */
+function todayBar(p, { label = true } = {}) {
+  const ok = p.q && p.dn >= p.q;
+  return `<div class="base-done ${ok ? 'ok' : ''}">${p.dn
+    ? `✓ Dziś zrobione: <b>${p.dn}</b>${p.q ? ` z ok. ${p.q}` : ''} pytań${ok ? ' – cel na dziś zrobiony 🎉' : ''}`
+    : `Dziś: 0${p.q ? ` z ok. ${p.q}` : ''} pytań${label ? ' – po sesji w Remedium stuknij, ile pytań zrobiłeś' : ''}`}</div>
+    ${p.q ? `<div class="minibar today-bar"><div style="width:${Math.min(100, (p.dn / p.q) * 100)}%"></div></div>` : ''}`;
+}
+
+/** Pasek całej bazy. */
+function allBar(p) {
+  return `<small class="muted">Cała baza: <b>${p.done}</b>${p.total ? ` / ${p.total}` : ''} pytań</small>
+    ${p.total ? `<div class="minibar" style="--block:var(--c-course)"><div style="width:${Math.min(100, (p.done / p.total) * 100)}%"></div></div>` : ''}`;
+}
 
 /**
  * Plan na dany dzień: lekcje (z odhaczaniem), cel w Remedium (pytania z bazy CEM), postęp i – gdy wszystko zrobione –
@@ -232,14 +257,7 @@ export function dayPlanHtml(state, b, date, { extra = true } = {}) {
   const stg = b.stages[day.stage];
   if (day.base >= 0.25 && stg?.withBase) {
     const q = Math.round((day.base * 60) / (day.perQ || 1.5));
-    const sv = activePlan(st)?.survey || {};
-    const dn = Number(sv.baseLog?.[date]) || 0;
-    const total = Number(sv.baseTotal) || b.baseTotal || 0;
-    const progress = `<div class="base-done ${!day.review && q && dn >= q ? 'ok' : ''}">${dn
-      ? `✓ Dziś zrobione: <b>${dn}</b>${!day.review && q ? ` z ok. ${q}` : ''} pytań${!day.review && q && dn >= q ? ' – cel na dziś zrobiony 🎉' : ''}`
-      : 'Dziś jeszcze nic nie dodano – po sesji w Remedium stuknij, ile pytań zrobiłeś.'}</div>
-      ${!day.review && q ? `<div class="minibar" style="--block:var(--c-course)"><div style="width:${Math.min(100, (dn / q) * 100)}%"></div></div>` : ''}
-      <small class="muted">Cała baza: ${Number(sv.baseDone) || 0}${total ? ` / ${total}` : ''} pytań zaliczonych w planie</small>`;
+    const progress = (() => { const p = baseProgress(state, b, date); return allBar(p) + todayBar(p); })();
     rows.push(`<div class="base-row">🧩 <b>Remedium</b>: ${day.review ? `powtórki i pytania z błędami (ok. ${num(day.base)} h)` : `ok. <b>${q}</b> ${day.perQ < 1.5 ? 'pytań – kolejne przejście bazy' : 'nowych pytań z bazy CEM'} + powtórki z Remedium`}
       ${progress}
       <div class="quick three rv-btns"><button class="btn" data-base-add="10">+10 zrobionych</button><button class="btn" data-base-add="25">+25</button><button class="btn" data-base-add="50">+50</button></div></div>`);

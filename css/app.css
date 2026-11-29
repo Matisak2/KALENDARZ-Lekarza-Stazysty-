@@ -658,7 +658,8 @@ code { background: var(--card-2); padding: 1px 5px; border-radius: 5px; }
 .base-done { margin: 8px 0 6px; font-size: 14px; }
 .base-done.ok { color: var(--ok, #1a8f4c); font-weight: 700; }
 .base-row .minibar { margin: 4px 0 6px; }
-.base-row small.muted { display: block; margin-bottom: 4px; }
+.base-row small.muted { display: block; margin: 8px 0 0; }
+.minibar.today-bar { --block: var(--ok); margin-top: 4px; }
 .wk { padding: 10px 0; border-bottom: 0.5px solid var(--sep); }
 .wk-h { display: flex; justify-content: space-between; font-size: 14px; }
 .wk-h span { color: var(--text-2); font-weight: 700; }
