@@ -1,7 +1,8 @@
 // Kalendarz Stażysty – interfejs
 import { load, save, askPersistence, onSave, migrate, loadProblem, rawProblemData, dailySnapshot } from './store.js';
 import { initSync, onLocalSave } from './sync.js';
-import { summarize, alerts, segmentAt, vacationIdeas, weekSummary, fmtHM, placeOn } from './engine.js';
+import { summarize, alerts, segmentAt, vacationIdeas, weekSummary, fmtHM, placeOn, vacationAccrued } from './engine.js';
+import { buildIcsExport } from './ics.js';
 import { currentWeek } from './lek.js';
 import { renderBlocks, openBlockEditor } from './blocks-ui.js';
 import { renderMore, handleMoreClick, handleMoreChange } from './more-ui.js';
@@ -65,6 +66,29 @@ function todayKind(sum) {
 
 /* ---------- Ekran: Dziś ---------- */
 
+// Które rozwijane wiersze na Dziś są otwarte – tylko wygoda w tym telefonie (nie dane stażu), osobny klucz.
+const UI_KEY = 'kalendarz-stazysty-ui';
+function uiPrefs() {
+  try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch { return {}; }
+}
+function setFoldOpen(id, open) {
+  try {
+    const p = uiPrefs();
+    p.folds = { ...(p.folds || {}), [id]: open };
+    localStorage.setItem(UI_KEY, JSON.stringify(p));
+  } catch { /* prywatne okno – bez zapamiętywania */ }
+}
+
+/** Wiersz rozwijany w stylu iOS: ikona w kolorowym kwadracie, tytuł, wartość po prawej, strzałka. */
+function fold(id, icon, tint, title, value, body) {
+  if (!body) return '';
+  const open = uiPrefs().folds?.[id];
+  return `<details class="fold" data-fold="${id}" ${open ? 'open' : ''}>
+    <summary><span class="fold-ic" style="--tint:${tint}">${icon}</span><span class="fold-t">${title}</span>
+      <span class="fold-v">${value}</span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+    <div class="fold-body">${body}</div></details>`;
+}
+
 function heroCard(sum) {
   const t = sum.today;
   const s = sum.current;
@@ -102,7 +126,8 @@ function heroCard(sum) {
   const lostFuture = s.lost.filter((l) => l.date > t);
   const calLeft = toNum(b.end) - toNum(t);
   const pills = [];
-  if (kind) pills.push(`<span class="pill">${kind.icon} ${esc(kind.text)}</span>`);
+  // „Dziś weekend” pomijamy – widać to w linijce „Jutro” i w „Ten tydzień”; święto, dzień wolny i nieobecność zostają
+  if (kind && !isWeekend(t)) pills.push(`<span class="pill">${kind.icon} ${esc(kind.text)}</span>`);
   if (s.makeUp > 0) {
     const list = s.lost.map((l) => fmtShort(l.date)).join(', ');
     pills.push(`<span class="pill">↺ ${s.makeUp} do odrobienia po ${fmtShort(sum.reserve.start)} <span class="muted">(${list})</span></span>`);
@@ -121,7 +146,7 @@ function heroCard(sum) {
     <div class="hero-stats">
       <div class="stat"><b>${s.done}<small class="muted" style="font-size:14px">/${s.required}</small></b><span>dzień stażu w bloku</span></div>
       <div class="stat"><b>${s.remainingInRange}</b><span>${plural(s.remainingInRange, 'dzień roboczy', 'dni robocze', 'dni roboczych')} do końca</span></div>
-      <div class="stat"><b>${calLeft}</b><span>${plural(calLeft, 'dzień kalendarzowy', 'dni kalendarzowe', 'dni kalendarzowych')}</span></div>
+      <div class="stat"><b>${calLeft}</b><span>${plural(calLeft, 'dzień w kalendarzu', 'dni w kalendarzu', 'dni w kalendarzu')}</span></div>
     </div>
     ${seg ? `<div class="hero-ward">
         <div class="hw-ic">📍</div>
@@ -179,15 +204,10 @@ function progressCard(sum) {
   }).map((s) => `<span><i style="background:${color(s.block)}"></i>${esc(s.block.group ? 'Wybrana' : s.block.short)}</span>`);
   legend.push(`<span><i style="background:var(--track)"></i>Rezerwa</span>`);
 
-  return `<div class="card fade">
-    <div class="progress-head">
-      <div class="card-label" style="margin:0">Cały staż</div>
-      <div class="big" style="font-size:28px">${pct}<small>%</small></div>
-    </div>
+  return fold('staz', '📈', 'var(--accent)', 'Cały staż', `<b>${pct}%</b>`, `
     <div class="timeline"><div class="timeline-bar">${segs.join('')}</div>${marker}</div>
     <div class="timeline-legend">${legend.join('')}</div>
-    <div class="note">${sum.program.done} z ${sum.program.total} dni programu (bloki + kursy) · ${sum.calendar.elapsed} z ${sum.calendar.total} dni kalendarzowych</div>
-  </div>`;
+    <div class="note">${sum.program.done} z ${sum.program.total} dni programu (bloki + kursy) · ${sum.calendar.elapsed} z ${sum.calendar.total} dni kalendarzowych</div>`);
 }
 
 function reserveCard(sum) {
@@ -200,8 +220,9 @@ function reserveCard(sum) {
     ? `<div style="flex:${n};background:${cssColor}" title="${label}: ${n}"></div>` : '');
   const over = Math.max(0, need - r.workdays);
   const freeN = Math.max(0, r.workdays - need);
-  return `<div class="card fade">
-    <div class="card-label">Rezerwa na koniec stażu · ${fmtShort(r.start)}–${fmtShort(r.end)}</div>
+  const value = `<b class="${cls}">${r.free > 0 ? '+' : ''}${r.free}</b> ${r.free < 0 ? 'brakuje' : r.free === 0 ? 'na styk' : 'zapasu'}`;
+  return fold('rezerwa', '⏳', 'var(--c-course)', 'Rezerwa na koniec', value, `
+    <div class="fold-sub">${fmtShort(r.start)}–${fmtShort(r.end)} · dni po ostatnim bloku do końca umowy</div>
     <div class="res-head">
       <div><div class="big ${cls}">${r.free > 0 ? '+' : ''}${r.free}</div>
         <div class="sub">${r.free < 0 ? 'dni brakuje' : r.free === 0 ? 'zapasu – idealnie na styk' : 'dni zapasu'}</div></div>
@@ -224,8 +245,7 @@ function reserveCard(sum) {
     <div class="note">${mode === 'odrabiane'
       ? 'Wariant ostrożny: święto w trakcie bloku przepada i trzeba je odrobić.'
       : 'Wg poradnika OIL Szczecin 2026 (s. 37): „Dni ustawowo wolne od pracy nie wydłużają stażu cząstkowego”.'} Sposób liczenia świąt zmienisz w Więcej.
-      ${r.free < 0 ? ` Staż potrwa wtedy do ok. <b>${fmtFull(sum.estimatedEnd)}</b>.` : ''}</div>
-  </div>`;
+      ${r.free < 0 ? ` Staż potrwa wtedy do ok. <b>${fmtFull(sum.estimatedEnd)}</b>.` : ''}</div>`);
 }
 
 /** „Na dziś”: dyżur (dziś/jutro) i lekcje LEK z aktywnego planu. */
@@ -272,11 +292,13 @@ function weekCard(sum) {
       <span class="wk-d">${DAYS[i]} ${Number(d.date.slice(8))}</span>
       <span class="wk-l">${ic[d.kind]} ${esc(d.label)}</span>
       ${d.duties.length ? `<span class="wk-du">🌙 ${d.duties.map((x) => fmtHM(x.minutes)).join(', ')}</span>` : ''}</div>`).join('');
-  return `<div class="card fade"><details class="course-list week-card" open>
-    <summary>🗓 Ten tydzień · ${fmtShort(w.start)}–${fmtShort(w.end)} · ${w.workdays} ${plural(w.workdays, 'dzień pracy', 'dni pracy', 'dni pracy')}${w.dutyMin ? ` · dyżury ${fmtHM(w.dutyMin)}` : ''}${lessons ? ` · ${lessons} ${plural(lessons, 'lekcja', 'lekcje', 'lekcji')} LEK` : ''}</summary>
+  const value = `${w.workdays} ${plural(w.workdays, 'dzień pracy', 'dni pracy', 'dni pracy')}${w.dutyMin ? ` · 🌙 ${fmtHM(w.dutyMin)}` : ''}`;
+  return fold('tydzien', '🗓', 'var(--c-blue)', 'Ten tydzień', value, `<div class="week-card">
+    <div class="fold-sub">${fmtShort(w.start)}–${fmtShort(w.end)}</div>
     ${rows}
+    ${lessons ? `<div class="wk-items"><div>🎓 ${lessons} ${plural(lessons, 'lekcja', 'lekcje', 'lekcji')} LEK w tym tygodniu</div></div>` : ''}
     ${w.items.length ? `<div class="wk-items">${w.items.map((x) => `<div>${x.icon} <b>${fmtDayShort(x.date)}</b> ${esc(x.text)}</div>`).join('')}</div>` : ''}
-  </details></div>`;
+  </div>`);
 }
 
 /** Gdzie 1–3 dni urlopu dają najdłuższy odpoczynek (mosty, długie weekendy). */
@@ -284,23 +306,30 @@ function vacationIdeasCard(sum) {
   if (sum.vacation.left <= 0) return '';
   const ideas = vacationIdeas(state, sum.today, 4);
   if (!ideas.length) return '';
-  return `<div class="card fade" style="--block:var(--c-vacation)"><details class="course-list"><summary>🏖 Gdzie urlop daje najwięcej wolnego</summary>
+  return fold('mosty', '🏖', 'var(--c-vacation)', 'Gdzie urlop daje najwięcej wolnego', `${ideas.length} ${plural(ideas.length, 'pomysł', 'pomysły', 'pomysłów')}`, `
     ${ideas.map((v) => `<div class="todo"><div class="grow"><div class="t">${v.take.map(fmtDayShort).join(', ')} → ${v.free} dni wolnego</div>
       <div class="s">${fmtShort(v.start)}–${fmtShort(v.end)} · ${v.days} ${plural(v.days, 'dzień', 'dni', 'dni')} urlopu${v.inBlock.length ? ` · w bloku ${esc(v.inBlock.join(', '))} (do odrobienia na tym oddziale)` : ' · w rezerwie'}</div></div>
       <button class="chip" data-vac="${v.take[0]}|${v.take.at(-1)}">Zaplanuj</button></div>`).join('')}
-    <p class="hint small">Urlop „kosztuje” tyle samo dni w bloku i w rezerwie – ale obok święta i weekendu daje dłuższy odpoczynek.</p>
-  </details></div>`;
+    <p class="hint small">Urlop „kosztuje” tyle samo dni w bloku i w rezerwie – ale obok święta i weekendu daje dłuższy odpoczynek.</p>`);
 }
 
 function vacationCard(sum) {
   const v = sum.vacation;
-  const years = Object.entries(v.pool).map(([y, n]) => `${y}: ${n}`).join(' · ');
   const usedPct = v.total ? ((v.used + v.planned) / v.total) * 100 : 0;
+  // Nabyte do dziś: w roku rozpoczęcia stażu urlop narasta co miesiąc (art. 153 § 1 KP), od 1.01 kolejnego roku – cała pula
+  const st = state.settings;
+  const y0 = st.startDate.slice(0, 4);
+  const t = sum.today;
+  const n1 = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+  let acc;
+  if (t < st.startDate) acc = 'przed stażem';
+  else if (t.slice(0, 4) === y0) acc = `nabyte: ok. <b>${n1(vacationAccrued(st, t))}</b> z ${v.pool[y0] || 0} (${y0})`;
+  else acc = 'nabyta cała pula';
   return `<div class="card fade" style="--block:var(--c-vacation)">
     <div class="card-label">Urlop</div>
     <div class="big">${v.left}<small>z ${v.total} dni</small></div>
     <div class="minibar"><div style="width:${usedPct}%"></div></div>
-    <div class="sub">wykorzystane ${v.used} · plan ${v.planned}<br>pula ${years}</div>
+    <div class="sub">${acc}<br>wykorzystane ${v.used} · plan ${v.planned}</div>
   </div>`;
 }
 
@@ -322,8 +351,7 @@ function upcomingCard(sum) {
   const items = [...map.values()].filter((h) => !h.sunday).slice(0, 4);
   if (!items.length) return '';
   const blockOf = (d) => state.blocks.find((b) => d >= b.start && d <= b.end);
-  return `<div class="card fade">
-    <div class="card-label">Najbliższe święta</div>
+  return fold('swieta', '🎉', 'var(--danger)', 'Najbliższe święta', `<span class="fv-long">${esc(items[0].name)} · </span>${relDays(toNum(items[0].date) - toNum(t))}`, `
     ${items.map((h) => {
       const b = blockOf(h.date);
       const off = state.settings.saturdayDaysOff?.[h.date];
@@ -336,15 +364,14 @@ function upcomingCard(sum) {
         <div class="grow"><div class="t">${esc(h.name)}</div><div class="s">${sub}</div></div>
         <div class="s muted">${relDays(toNum(h.date) - toNum(t))}</div>
       </div>`;
-    }).join('')}
-  </div>`;
+    }).join('')}`);
 }
 
-function todoCard(al, label = 'Na dziś') {
+function todoCard(al, label = 'Na dziś', limit = Infinity) {
   if (!al.length) return '';
   const order = { urgent: 0, warn: 1, info: 2 };
   const rows = [...al].sort((a, b) => order[a.level] - order[b.level]).map((a) => `
-    <div class="todo ${a.level}" ${a.action === 'backup' ? 'data-goto-tab="wiecej" role="button"' : ''}${a.action === 'booklet' ? ` data-goto-block="${a.blockId}" role="button"` : ''}${a.action === 'timesheet' ? ` data-open-ts="${a.ym}" role="button"` : ''}>
+    <div class="todo ${a.level}" ${a.action === 'backup' || a.action === 'ics' ? 'data-goto-tab="wiecej" role="button"' : ''}${a.action === 'booklet' ? ` data-goto-block="${a.blockId}" role="button"` : ''}${a.action === 'timesheet' ? ` data-open-ts="${a.ym}" role="button"` : ''}>
       <div class="todo-ic">${a.icon}</div>
       <div class="grow"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.detail || '')}</div></div>
       <div class="todo-acts">
@@ -352,10 +379,27 @@ function todoCard(al, label = 'Na dziś') {
       ${a.pack ? `<button class="chip alt" data-open-ts="${a.pack}">🖨 Druki</button>` : ''}
       ${a.letter ? `<button class="chip alt" data-letters="${esc(JSON.stringify(a.letter))}">✉️ Pismo</button>` : ''}
       ${a.action === 'lek-reg' ? '<button class="chip" data-lek-reg>Zapisałem się…</button>' : ''}
-      ${a.action === 'hr-done' ? `<button class="chip" data-hr-done="${esc(a.id)}">Zrobione ✓</button>` : ''}
+      ${a.action === 'hr-done' ? `<button class="chip" data-hr-done="${esc(a.id)}">${esc(a.doneLabel || 'Zrobione ✓')}</button>` : ''}
+      ${a.action === 'ics' ? '<button class="chip alt" data-goto-tab="wiecej">Wyślij</button>' : ''}
       </div>
-    </div>`).join('');
-  return `<div class="card fade todo-card"><div class="card-label">${label} · ${al.length}</div>${rows}</div>`;
+    </div>`);
+  // Najważniejsze sprawy od razu, reszta pod „Pokaż jeszcze” (ekran Dziś ma być krótki)
+  const more = rows.length > limit ? `<details class="todo-more"><summary><span>Pokaż jeszcze ${rows.length - limit}</span>
+      <svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>${rows.slice(limit).join('')}</details>` : '';
+  return `<div class="card fade todo-card"><div class="card-label">${label} · ${al.length}</div>${rows.slice(0, limit).join('')}${more}</div>`;
+}
+
+/** Przypomnienie: w aplikacji są zmiany, których nie ma w Kalendarzu iPhone'a (po eksporcie .ics minął tydzień). */
+function icsAlert(t) {
+  const m = state.meta || {};
+  const sent = m.icsSent || {};
+  if (!Object.keys(sent).length) return null; // eksport nigdy nieużywany – nie przypominamy
+  if (m.icsSentAt && toNum(t) - toNum(m.icsSentAt.slice(0, 10)) < 7) return null;
+  let n = 0;
+  try { n = buildIcsExport(state, t, sent).count; } catch { return null; }
+  if (!n) return null;
+  return { level: 'info', icon: '📅', action: 'ics', title: `Kalendarz iPhone'a: ${n} ${plural(n, 'zmiana', 'zmiany', 'zmian')} do wysłania`,
+    detail: 'Więcej → Kalendarz iPhone\'a → „Wyślij zmiany do Kalendarza”' };
 }
 
 /** Ostrzeżenie, gdy przy starcie nie udało się odczytać zapisanych danych (nic nie zostało skasowane). */
@@ -394,6 +438,8 @@ function renderToday() {
   const t = getToday();
   const sum = summarize(state, t);
   const al = alerts(sum);
+  const ia = icsAlert(t);
+  if (ia) al.push(ia);
   const blk = sum.current ? color(sum.current.block) : 'var(--accent)';
   document.body.style.setProperty('--page', blk);
 
@@ -409,19 +455,18 @@ function renderToday() {
     <div class="desk-2">
       <div>
         ${heroCard(sum)}
-        ${nextCards(sum)}
-        ${progressCard(sum)}
-      </div>
-      <div>
-        ${weekCard(sum)}
         ${todayPlanCard(sum)}
-        ${todoCard(al.filter((a) => a.level !== 'urgent'))}
+        ${todoCard(al.filter((a) => a.level !== 'urgent'), 'Na dziś', 3)}
         ${dutyTodayCard(state, t)}
         ${dutyPlanCard(state, t)}
-        ${reserveCard(sum)}
+      </div>
+      <div>
+        ${nextCards(sum)}
         <div class="grid-2">${vacationCard(sum)}${lekCard(sum)}</div>
-        ${vacationIdeasCard(sum)}
-        ${upcomingCard(sum)}
+        ${(() => {
+          const rows = [weekCard(sum), progressCard(sum), reserveCard(sum), upcomingCard(sum), vacationIdeasCard(sum)].filter(Boolean);
+          return rows.length ? `<div class="card fade fold-card">${rows.join('')}</div>` : '';
+        })()}
       </div>
     </div>`;
 }
@@ -452,6 +497,12 @@ function render() {
   }));
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
 }
+
+// Zapamiętanie rozwiniętych wierszy na Dziś („toggle” nie przechodzi w górę – nasłuch w fazie przechwytywania)
+app.addEventListener('toggle', (e) => {
+  const f = e.target.closest?.('[data-fold]');
+  if (f && f === e.target) setFoldOpen(f.dataset.fold, f.open);
+}, true);
 
 document.getElementById('tabbar').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');

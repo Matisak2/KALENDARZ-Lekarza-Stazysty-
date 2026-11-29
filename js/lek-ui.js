@@ -6,6 +6,7 @@ import { projectReviews, REVIEW_MIN, reviewsToday, rate, hardest, GRADES } from 
 import { specNames, wojNames, specStats, suggestTarget, chance, TRYBY } from './specs.js';
 import { fmtShort, fmtFull, fmtDayShort, toNum, plural, todayIso, addDays } from './dates.js';
 import { esc, helpBox } from './blocks-ui.js';
+import { lekFee, lekSessionOf } from './engine.js';
 
 let seg = 'plan';
 let specWoj = 'Zachodniopomorskie';
@@ -460,10 +461,11 @@ function materialsView(st) {
 function registrationCard(state) {
   const l = state.settings.lek || {};
   const fee = { '': 'nie wiem – sprawdzę w SMK', nie: 'nie – pierwsze zgłoszenie (bezpłatne)', tak: 'tak – kolejne zgłoszenie' };
+  const f = lekFee(l, l.session);
   return `<div class="card fade"><div class="card-label">🗳 Zapis na LEK · ${esc(l.session || '')}</div>
     ${l.registered ? `<div class="val-row"><span>Zgłoszenie w SMK</span><b class="pos">✓ ${l.registeredAt ? fmtFull(l.registeredAt) : 'wysłane'}</b></div>
       ${l.smkNo ? `<div class="val-row"><span>Numer / identyfikator</span><b>${esc(l.smkNo)}</b></div>` : ''}
-      <div class="val-row"><span>Opłata</span><b>${esc(fee[l.feeNeeded || ''])}${l.feeNeeded === 'tak' ? (l.feePaid ? ' · opłacona ✓' : ' · <span class="neg">nieopłacona</span>') : ''}</b></div>`
+      <div class="val-row"><span>Opłata</span><b>${esc(fee[f.need])}${f.need === 'tak' ? (f.paid ? ' · opłacona ✓' : ' · <span class="neg">nieopłacona</span>') : ''}</b></div>`
     : '<p class="sub">Zapisy w SMK: do 30.11 na sesję lutową, do 15.07 na wrześniową (art. 14a ustawy). Wpisz, gdy się zapiszesz – przypomnienia same się wyłączą.</p>'}
     <button class="btn" data-lek-reg>${l.registered ? 'Zmień dane zapisu' : 'Zapisałem się…'}</button></div>`;
 }
@@ -471,23 +473,28 @@ function registrationCard(state) {
 /** Okno zapisu na LEK – zmiany dopiero po „Zapisz”. */
 export function openLekRegistration(state, ctx) {
   const l = state.settings.lek;
+  const f0 = lekFee(l, l.session);
   const { root, close } = sheet('Zapis na LEK', `<div class="form-card">
     <label class="skill ${l.registered ? 'on' : ''}"><input type="checkbox" data-r="registered" ${l.registered ? 'checked' : ''}><span class="box"></span><span class="nm">Zgłoszenie w SMK wysłane</span></label>
     <label>Data zgłoszenia<input type="date" data-r="registeredAt" value="${esc(l.registeredAt || ctx.today())}"></label>
     <label>Numer / identyfikator zgłoszenia (opcjonalnie)<input data-r="smkNo" value="${esc(l.smkNo || '')}" placeholder="z SMK"></label>
     <label>Czy trzeba zapłacić?<select data-r="feeNeeded">
-      <option value="" ${!l.feeNeeded ? 'selected' : ''}>nie wiem – sprawdzę w SMK</option>
-      <option value="nie" ${l.feeNeeded === 'nie' ? 'selected' : ''}>nie – pierwsze zgłoszenie (bezpłatne)</option>
-      <option value="tak" ${l.feeNeeded === 'tak' ? 'selected' : ''}>tak – kolejne zgłoszenie</option></select></label>
-    <label class="skill ${l.feePaid ? 'on' : ''}"><input type="checkbox" data-r="feePaid" ${l.feePaid ? 'checked' : ''}><span class="box"></span><span class="nm">Opłata wniesiona</span></label>
-    <p class="hint small">Opłata obowiązuje od drugiego zgłoszenia (chyba że pierwszy LEK był niezdany albo nie przystąpiłeś), do 5 dni roboczych po końcu zapisów – art. 14a ust. 8 i 11 ustawy o zawodach lekarza.</p></div>`);
+      <option value="" ${!f0.need ? 'selected' : ''}>nie wiem – sprawdzę w SMK</option>
+      <option value="nie" ${f0.need === 'nie' ? 'selected' : ''}>nie – pierwsze zgłoszenie (bezpłatne)</option>
+      <option value="tak" ${f0.need === 'tak' ? 'selected' : ''}>tak – kolejne zgłoszenie</option></select></label>
+    <label class="skill ${f0.paid ? 'on' : ''}"><input type="checkbox" data-r="feePaid" ${f0.paid ? 'checked' : ''}><span class="box"></span><span class="nm">Opłata wniesiona</span></label>
+    <p class="hint small">Opłata obowiązuje od drugiego zgłoszenia (chyba że pierwszy LEK był niezdany albo nie przystąpiłeś), do 5 dni roboczych po końcu zapisów – art. 14a ust. 8 i 11 ustawy o zawodach lekarza. Ten sam wybór jest w ankiecie LEK przy każdym podejściu.</p></div>`);
   root.addEventListener('change', (e) => { const c = e.target.closest('.skill'); if (c && e.target.type === 'checkbox') c.classList.toggle('on', e.target.checked); });
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return close();
     if (!e.target.closest('[data-ok]')) return;
     const v = (k) => root.querySelector(`[data-r="${k}"]`);
     const prev = { ...l };
-    Object.assign(l, { registered: v('registered').checked, registeredAt: v('registeredAt').value || null, smkNo: v('smkNo').value.trim(), feeNeeded: v('feeNeeded').value, feePaid: v('feePaid').checked });
+    const prevFees = l.fees;
+    const fee = { need: v('feeNeeded').value, paid: v('feePaid').checked };
+    Object.assign(l, { registered: v('registered').checked, registeredAt: v('registeredAt').value || null, smkNo: v('smkNo').value.trim(), feeNeeded: fee.need, feePaid: fee.paid,
+      fees: { ...(l.fees || {}), [l.session]: fee } });
+    if (prevFees === undefined) prev.fees = undefined;
     ctx.save(); ctx.render(); close();
     ctx.toast('Zapisano ✓', () => { Object.assign(l, prev); ctx.save(); ctx.render(); });
   });
@@ -695,10 +702,22 @@ function surveySheet(state, ctx, plan) {
   let name = plan?.name || `LEK ${s.examDate.slice(5, 7) === '02' ? 'luty' : 'wrzesień'} ${s.examDate.slice(0, 4)}`;
   const specs = nabory ? specNames(nabory) : (st.mySpecs || []);
   const chips = (field) => DOMAINS.map((d) => `<button class="chip ${s[field].includes(d.id) ? 'on' : ''}" data-chip="${field}:${d.id}">${esc(d.name.replace(/ \(.*\)/, ''))}</button>`).join('');
+  // Opłata za każde zadeklarowane podejście – osobno dla każdej sesji (settings.lek.fees), zapis dopiero po „Zapisz”
+  const lekSet = state.settings.lek || {};
+  const fees = {};
+  const feeOf = (d) => (d ? (fees[lekSessionOf(d)] || lekFee(lekSet, lekSessionOf(d))) : { need: '', paid: false });
+  const feeRow = (d) => {
+    if (!d) return '';
+    const f = feeOf(d);
+    const b = (v, label) => `<button data-fee="${esc(d)}:${v}" class="${f.need === v ? 'on' : ''}">${label}</button>`;
+    return `<div class="fee-row"><span class="fee-l">Opłata · ${esc(lekSessionOf(d))}</span>
+      <div class="segmented three">${b('nie', 'Bezpłatny')}${b('tak', 'Płatny')}${b('', 'Nie wiem')}</div></div>`;
+  };
   const html = () => `
     <div class="form-card">
       <label>Nazwa planu<input data-s="name" value="${esc(name)}"></label>
       <label>Termin najbliższego LEK<input type="date" data-s="examDate" value="${s.examDate}"></label>
+      ${feeRow(s.examDate)}
       <div class="t-strong small-t">Jak traktujesz najbliższe podejście?</div>
       <div class="segmented"><button data-sv="mode:trening" class="${s.mode === 'trening' ? 'on' : ''}">Trening</button><button data-sv="mode:serio" class="${s.mode === 'serio' ? 'on' : ''}">Na serio</button></div>
     </div>
@@ -711,15 +730,18 @@ function surveySheet(state, ctx, plan) {
         ${(s.midExams || []).map((m, i) => `<div class="mid-row">
           <label>Trening nr ${i + 2}<input type="date" data-mid-date="${i}" value="${esc(m.date || '')}"></label>
           <div class="segmented"><button data-mid-base="${i}:true" class="${m.base !== false ? 'on' : ''}">Jawna baza</button><button data-mid-base="${i}:false" class="${m.base === false ? 'on' : ''}">Bez bazy</button></div>
+          ${feeRow(m.date)}
           <button class="chip danger-chip" data-mid-del="${i}">Usuń</button></div>`).join('') || '<p class="hint small">Brak – plan zakłada tylko najbliższy LEK jako trening.</p>'}
         <button class="btn" data-mid-add>＋ Dodaj podejście pośrednie</button>
         <p class="hint small">Przed każdym treningowym LEK plan przewidzi całą bazę CEM i najważniejsze z jeszcze nieprzerobionych lekcji.</p>
         <label>Termin ostatecznego LEK<input type="date" data-s="finalDate" value="${esc(s.finalDate || '')}"></label>
+        ${feeRow(s.finalDate)}
         <p class="hint small">Może być za pół roku albo za kilka lat. Data jest orientacyjna – CEM podaje dokładny termin później; zmienisz ją tutaj w każdej chwili.</p>
         <div class="t-strong small-t">Czy na ostatecznym LEK będzie jawna baza CEM?</div>
         <div class="segmented"><button data-sv="finalBase:true" class="${s.finalBase !== false ? 'on' : ''}">Tak (70% z bazy)</button><button data-sv="finalBase:false" class="${s.finalBase === false ? 'on' : ''}">Bez jawnej bazy</button></div>
         ${s.finalDate >= '2027-05-01' ? '<p class="hint small">Projekt UD384 (jeszcze nieprzyjęty) zakłada likwidację jawnej bazy od 1.05.2027. Sprawdź przepisy przed zapisami i w razie czego przełącz na „Bez jawnej bazy”.</p>' : ''}
         <p class="sub plan-note">Plan: <b>przed każdym treningowym LEK</b> – cała baza CEM i najważniejsze lekcje (tematy najczęstsze na LEK); <b>potem do ostatecznego LEK</b> – pozostałe lekcje, a na koniec drugie przejście bazy i tydzień powtórki.</p>` : '<p class="hint small">Plan przygotuje Cię jak najlepiej na najbliższy LEK.</p>'}
+      <p class="hint small">Opłata: pierwsze zgłoszenie na LEK jest bezpłatne; płacisz od kolejnego (chyba że poprzedni LEK był niezdany albo nie przystąpiłeś) – art. 14a ust. 8 i 11. „Płatny” włącza na Dziś przypomnienie o opłacie (do 5 dni roboczych po końcu zapisów), „Bezpłatny” je wyłącza.</p>
     </div>
     <div class="form-card">
       <div class="t-strong small-t">Cel${s.finalLater ? ' na ostatecznym LEK' : ''}</div>
@@ -777,10 +799,11 @@ function surveySheet(state, ctx, plan) {
     if (e.target.dataset.midDate !== undefined) {
       const i = Number(e.target.dataset.midDate);
       s.midExams = (s.midExams || []).map((m, j) => (j === i ? { ...m, date: e.target.value } : m));
-      return;
+      return redraw();
     }
     if (!e.target.dataset.s) return;
     read(e.target);
+    if (e.target.dataset.s === 'examDate' || e.target.dataset.s === 'finalDate') return redraw();
     if (e.target.dataset.s === 'spec' || e.target.dataset.s === 'woj') {
       if (nabory && s.spec) { const t = suggestTarget(nabory, s.spec, s.woj, 'rez'); if (t.target) s.targetPct = t.target; }
       redraw();
@@ -809,6 +832,13 @@ function surveySheet(state, ctx, plan) {
       mids.push({ date: d, base: true });
       s.midExams = mids;
       if (!s.finalDate || s.finalDate <= d) s.finalDate = nextSession(d);
+      return redraw();
+    }
+    const fb = e.target.closest('[data-fee]');
+    if (fb) {
+      const [d, v] = fb.dataset.fee.split(':');
+      const ses = lekSessionOf(d);
+      fees[ses] = { need: v, paid: v === 'tak' ? feeOf(d).paid : false };
       return redraw();
     }
     const md = e.target.closest('[data-mid-del]');
@@ -853,6 +883,12 @@ function surveySheet(state, ctx, plan) {
         s.midExams = mids;
       }
       if (s.goal === 'pass') s.targetPct = 56;
+      if (Object.keys(fees).length) {
+        const l = state.settings.lek;
+        l.fees = { ...(l.fees || {}), ...fees };
+        // ta sama sesja co „Zapis na LEK” – stare pola zostają zgodne
+        if (fees[l.session]) { l.feeNeeded = fees[l.session].need; l.feePaid = fees[l.session].paid; }
+      }
       if (plan) { plan.name = name; plan.survey = { ...s }; }
       else {
         const np = { id: `p${Date.now()}`, name, createdAt: todayIso(), survey: { ...s }, skip: [], must: [] };

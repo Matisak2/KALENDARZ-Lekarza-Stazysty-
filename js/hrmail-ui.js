@@ -10,7 +10,7 @@ export function hrCard(state, today) {
   const list = hrDeadlines(state).filter((d) => d.due >= today).slice(0, 6);
   const custom = (state.settings.hrCustom || []).filter((d) => d.due >= today);
   return `<div class="card fade"><div class="card-label">📋 Terminy Kadr</div>
-    ${list.map((d) => `<div class="val-row"><span class="${done[d.id] ? 'muted' : ''}">${done[d.id] ? '✓ ' : ''}<b>${esc(fmtDayShort(d.due))}</b> · ${esc(d.title)}${d.guess ? ' <small class="muted">(szacunek)</small>' : ''}</span>
+    ${list.map((d) => `<div class="val-row hr-row"><span class="hr-t ${done[d.id] ? 'muted' : ''}">${done[d.id] ? '✓ ' : ''}<b>${esc(fmtDayShort(d.due))}</b> · ${esc(d.title)}${d.guess ? ' <small class="muted">(szacunek)</small>' : ''}</span>
       ${d.custom ? `<button class="chip danger-chip" data-hr-del="${esc(d.id)}">Usuń</button>` : ''}</div>`).join('') || '<p class="sub">Brak nadchodzących terminów.</p>'}
     <button class="btn" data-act="hr-mail">📩 Wklej mail z Kadr</button>
     <p class="hint small">Wklej treść maila – aplikacja znajdzie daty i zaproponuje terminy. Zapisane terminy pokażą się na Dziś, w „Ten tydzień” i w eksporcie do Kalendarza.${custom.length ? ` Z maili: ${custom.length}.` : ''}</p>

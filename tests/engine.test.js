@@ -223,11 +223,56 @@ test('Terminy Kadr na cały staż: XI i XII z e-maili, dalej 3. dzień roboczy n
 test('LEK: po zapisie i „nie trzeba płacić” – bez przypomnienia o opłacie', () => {
   const st = defaultState();
   const titles = () => alerts(summarize(st, '2026-12-01')).map((a) => a.title);
-  assert.ok(titles().some((t) => t.startsWith('Opłata za LEK')));
+  // Bez wyboru „płatny” nie przypominamy o opłacie (pierwsze zgłoszenie jest bezpłatne – art. 14a ust. 8)
+  assert.ok(!titles().some((t) => t.startsWith('Opłata za LEK')));
   st.settings.lek.registered = true;
   assert.ok(titles().some((t) => t.startsWith('LEK: sprawdź w SMK')));
   st.settings.lek.feeNeeded = 'nie';
   assert.ok(!titles().some((t) => t.startsWith('Opłata za LEK') || t.startsWith('LEK: sprawdź')));
+  // stary zapis „tak” (okno „Zapis na LEK”) nadal włącza przypomnienie, „opłacone” je wyłącza
+  st.settings.lek.feeNeeded = 'tak';
+  assert.ok(titles().some((t) => t.startsWith('Opłata za LEK (wiosna 2027)')));
+  st.settings.lek.feePaid = true;
+  assert.ok(!titles().some((t) => t.startsWith('Opłata za LEK')));
+});
+
+test('LEK: opłata osobno dla każdego zadeklarowanego podejścia (ankieta)', async () => {
+  const { lekFee, lekSessionOf, declaredLekExams, lekRegistrationEnd } = await import('../js/engine.js');
+  assert.equal(lekSessionOf('2027-02-20'), 'wiosna 2027');
+  assert.equal(lekSessionOf('2027-09-15'), 'jesień 2027');
+  assert.equal(lekRegistrationEnd('wiosna 2028'), '2027-11-30');
+  assert.equal(lekRegistrationEnd('jesień 2027'), '2027-07-15');
+  const st = defaultState();
+  assert.deepEqual(lekFee(st.settings.lek, 'wiosna 2027'), { need: '', paid: false });
+  st.settings.lek.feeNeeded = 'nie';
+  assert.equal(lekFee(st.settings.lek, 'wiosna 2027').need, 'nie'); // stary zapis = sesja z ustawień
+  assert.equal(lekFee(st.settings.lek, 'jesień 2027').need, '');
+  // Plan: trening luty 2027, ostateczny LEK luty 2028 – płatny
+  st.study.plans = [{ id: 'p1', survey: { examDate: '2027-02-20', finalLater: true, midExams: [], finalDate: '2028-02-15' } }];
+  st.study.activePlan = 'p1';
+  st.settings.lek.fees = { 'wiosna 2028': { need: 'tak', paid: false } };
+  assert.deepEqual(declaredLekExams(st).map((x) => x.session), ['wiosna 2027', 'wiosna 2028']);
+  const t = (d) => alerts(summarize(st, d)).map((a) => a.title);
+  // zapisy do 30.11.2027, opłata 5 dni roboczych później: 1, 2, 3, 6, 7.12.2027
+  assert.ok(t('2027-11-20').some((x) => x.startsWith('Zgłoszenie na LEK (wiosna 2028) w SMK')));
+  assert.ok(t('2027-11-20').some((x) => x === 'Opłata za LEK (wiosna 2028) – do 07.12'));
+  st.settings.hrDone = { 'lek-fee-wiosna 2028': true };
+  assert.ok(!t('2027-11-20').some((x) => x.startsWith('Opłata za LEK (wiosna 2028)')));
+  st.settings.lek.fees['wiosna 2028'] = { need: 'nie', paid: false };
+  st.settings.hrDone = {};
+  assert.ok(!t('2027-11-20').some((x) => x.startsWith('Opłata za LEK (wiosna 2028)')));
+});
+
+test('LEK: przypomnienie o wpisaniu terminu sesji jesiennej (od 1.04 do końca zapisów)', () => {
+  const st = defaultState();
+  const has = (d) => alerts(summarize(st, d)).some((a) => a.title.startsWith('Termin LEK (jesień 2027)'));
+  assert.ok(!has('2027-03-31'));
+  assert.ok(has('2027-04-01'));
+  assert.ok(has('2027-07-15'));
+  assert.ok(!has('2027-07-16'));
+  assert.ok(!alerts(summarize(st, '2026-11-29')).some((a) => a.title.startsWith('Termin LEK (wiosna 2027)'))); // termin znany
+  st.settings.hrDone = { 'lek-date-jesień 2027': true };
+  assert.ok(!has('2027-05-01'));
 });
 
 test('Podsumowanie tygodnia: pn–nd, miejsce, święta, nieobecności, dyżury i terminy', async () => {

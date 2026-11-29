@@ -50,10 +50,23 @@ export function dutyPlanCard(state, today) {
     const m = dutyMonth(state, k);
     if (m.left <= 0 || (k === next && m.count)) continue;
     const p = proposeDuties(state, k, today);
-    if (!p.length) continue;
-    out.push(`<div class="todo"><div class="todo-ic">🌙</div><div class="grow">
-      <div class="t">Dyżury – ${MONTHS[Number(k.slice(5)) - 1].toLowerCase()}: brakuje ${fmtHM(m.left)}</div>
-      <div class="s">Mam gotową propozycję: ${p.length} ${p.length === 1 ? 'dyżur' : p.length < 5 ? 'dyżury' : 'dyżurów'} (${p.map((x) => fmtDayShort(x.date)).join(', ')})</div></div>
+    const short = proposalShortfall(state, k, p);
+    const mName = MONTHS[Number(k.slice(5)) - 1].toLowerCase();
+    if (!p.length) {
+      // Brak wolnych dni na dyżur do końca miesiąca – jasno, ile normy nie da się już zrobić
+      if (k === ym) {
+        out.push(`<div class="todo warn"><div class="todo-ic">⚠️</div><div class="grow">
+        <div class="t">Dyżury – ${mName}: normy już się nie zrobi</div>
+        <div class="s">Brakuje ${fmtHM(m.left)}, a do końca miesiąca nie ma już dnia, w którym może być dyżur. Uzgodnij z Kadrami, co z brakującymi godzinami.</div></div></div>`);
+      }
+      continue;
+    }
+    const sz = p.length === 1 ? 'dyżur' : p.length < 5 ? 'dyżury' : 'dyżurów';
+    out.push(`<div class="todo ${short ? 'warn' : ''}"><div class="todo-ic">${short ? '⚠️' : '🌙'}</div><div class="grow">
+      <div class="t">Dyżury – ${mName}: ${short ? 'normy już się nie zrobi' : `brakuje ${fmtHM(m.left)}`}</div>
+      <div class="s">${short
+        ? `Brakuje ${fmtHM(m.left)}, a do końca miesiąca ${p.length >= 2 && p.length < 5 ? 'zmieszczą' : 'zmieści'} się już tylko ${p.length} ${sz} (${p.map((x) => fmtDayShort(x.date)).join(', ')}) – razem ${fmtHM(m.left - short)}. Zostanie brak <b>${fmtHM(short)}</b> – uzgodnij z Kadrami.`
+        : `Mam gotową propozycję: ${p.length} ${sz} (${p.map((x) => fmtDayShort(x.date)).join(', ')})`}</div></div>
       <button class="chip" data-duty-propose="${k}">Zobacz</button></div>`);
   }
   return out.length ? `<div class="card fade todo-card"><div class="card-label">Zaplanuj dyżury</div>${out.join('')}</div>` : '';

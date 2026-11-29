@@ -628,7 +628,6 @@ body.no-scroll { overflow: hidden; }
 .sync-form input, .course label input { display: block; width: 100%; min-width: 0; margin-top: 5px; font: inherit; font-size: 16px; font-weight: 600; color: var(--text);
   background: var(--card-2); border: 1px solid transparent; border-radius: 12px; padding: 11px 12px; -webkit-appearance: none; appearance: none; }
 .quick.two { grid-template-columns: 1fr 1fr; margin-top: 12px; }
-.rule { background: var(--card-2); border-radius: 12px; padding: 12px; font-size: 12.5px; overflow-x: auto; white-space: pre; }
 code { background: var(--card-2); padding: 1px 5px; border-radius: 5px; }
 
 /* Wartość + przyciski Zmień/Usuń */
@@ -858,3 +857,71 @@ th.att-boss { vertical-align: middle !important; font: 700 12px/1.35 "Times New 
 .pdf-render .ts, .pdf-render .ts table { min-width: 0; width: 100%; box-sizing: border-box; }
 .pdf-render .ks { width: 100%; }
 .pdf-render .pdf-page { background: #fff; color: #000; }
+
+/* Opłata za LEK przy każdym podejściu (ankieta) */
+.fee-row { margin-top: 10px; }
+.fee-row .fee-l { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+.fee-row .segmented { margin-top: 6px; }
+
+/* Terminy Kadr (Więcej): długie tytuły zawijają się zamiast wychodzić poza kartę */
+.val-row.hr-row { align-items: flex-start; }
+.val-row.hr-row > span.hr-t { display: block; flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.val-row.hr-row > .chip { flex: none; }
+
+/* Wąskie telefony (iPhone SE, mini): karta „Teraz” i nagłówki miesięcy */
+.hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hero .card-label { display: block; }
+.hero .card-label .dot { margin-right: 6px; vertical-align: 1px; }
+@media (max-width: 360px) {
+  .hero .ring, .hero .ring svg { width: 84px !important; height: 84px !important; }
+  .hero-top { gap: 10px; }
+  .hero-name { font-size: 24px; }
+  .hero .stat { padding: 10px 4px; }
+  .hero .stat b { font-size: 21px; }
+  .hero .stat span { font-size: 11.5px; }
+  .cal-nav { gap: 6px; }
+  .cal-head .large-title { font-size: 30px; }
+  .pill-btn { padding: 0 11px; }
+}
+
+/* ---------- Dziś: rozwijane wiersze (styl listy z Ustawień iOS) ---------- */
+.fold-card { padding: 4px 16px; }
+.fold + .fold { border-top: 0.5px solid var(--sep); }
+.fold > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0;
+  list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold-ic {
+  width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center; font-size: 15px;
+  background: color-mix(in srgb, var(--tint) 18%, var(--card));
+}
+.fold-t { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+.fold-v {
+  flex: none; max-width: 46%; font-size: 14px; font-weight: 600; color: var(--text-2); text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+}
+.fold-v b { color: var(--text); font-weight: 800; }
+.fold-v b.pos { color: var(--ok); } .fold-v b.neg { color: var(--danger); } .fold-v b.zero { color: var(--warn, #E8A317); }
+.fold-chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--text-3); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ease; }
+details[open] > summary .fold-chev { transform: rotate(90deg); }
+.fold-body { padding: 2px 0 16px; animation: fold-in .3s ease; }
+@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fold-body { animation: none; } .fold-chev { transition: none; } }
+.fold-body .wk-row:first-child { border-top: 0; }
+
+/* „Na dziś”: pozostałe sprawy po stuknięciu */
+.todo-more > summary {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 0 4px;
+  color: var(--accent); font-weight: 700; font-size: 14.5px; list-style: none; cursor: pointer;
+}
+.todo-more > summary::-webkit-details-marker { display: none; }
+.todo-more > summary .fold-chev { stroke: var(--accent); transform: rotate(90deg); }
+.todo-more[open] > summary { display: none; }
+.todo-more .todo:first-of-type { border-top: 0.5px solid var(--sep); }
+.fold-sub { font-size: 13px; font-weight: 600; color: var(--text-2); margin: -2px 0 8px; }
+@media (max-width: 360px) {
+  .next-name { font-size: 17px; }
+  .fold-v .fv-long { display: none; }
+  .fold-t { font-size: 15px; }
+}

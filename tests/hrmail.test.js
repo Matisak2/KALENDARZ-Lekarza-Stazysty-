@@ -29,3 +29,33 @@ test('Terminy z maila trafiają do terminów Kadr (Dziś, tydzień, .ics)', () =
   st.settings.hrCustom = [{ id: 'mail-1', due: '2027-01-12', title: 'Kadry: badania lekarskie – do 12.01', detail: 'x', custom: true }];
   assert.ok(hrDeadlines(st).some((d) => d.id === 'mail-1'));
 });
+
+test('Termin z maila Kadr o dokumentach zastępuje szacunek za ten miesiąc (bez dublowania)', async () => {
+  const { hrMailCovers } = await import('../js/engine.js');
+  const st = defaultState();
+  const ids = () => hrDeadlines(st).map((d) => d.id);
+  assert.ok(ids().includes('kp-2027-01'));
+  st.settings.hrCustom = [{ id: 'mail-1', due: '2027-02-04', title: 'Kadry: karta czasu pracy – do 04.02', detail: 'Karty czasu pracy za styczeń prosimy złożyć do 04.02', custom: true }];
+  assert.ok(!ids().includes('kp-2027-01'));
+  assert.ok(ids().includes('kp-2027-02'));
+  // bez nazwy miesiąca – decyduje data (15. dzień miesiąca … 10. dzień następnego)
+  assert.ok(hrMailCovers({ due: '2027-02-03', title: 'Kadry: lista obecności – do 03.02', detail: 'Listy obecności do 03.02' }, '2027-01'));
+  assert.ok(!hrMailCovers({ due: '2027-02-15', title: 'Kadry: lista obecności – do 15.02', detail: 'Listy obecności do 15.02' }, '2027-01'));
+  // „za luty” w treści – luty, nie styczeń
+  assert.ok(!hrMailCovers({ due: '2027-02-26', title: 'x', detail: 'Karta czasu pracy za luty do 26.02' }, '2027-01'));
+  assert.ok(hrMailCovers({ due: '2027-02-26', title: 'x', detail: 'Karta czasu pracy za luty do 26.02' }, '2027-02'));
+  // mail nie o dokumentach (np. badania) – szacunek zostaje
+  st.settings.hrCustom = [{ id: 'mail-2', due: '2027-02-03', title: 'Kadry: badania lekarskie – do 03.02', detail: 'badania okresowe do 03.02', custom: true }];
+  assert.ok(ids().includes('kp-2027-01'));
+});
+
+test('Potwierdzenie terminu „3. dzień roboczy” w Kadrach: przypomnienie i znika „szacunek”', async () => {
+  const { alerts, summarize } = await import('../js/engine.js');
+  const st = defaultState();
+  const rule = (d) => alerts(summarize(st, d)).find((a) => a.id === 'kp-rule');
+  assert.ok(!rule('2026-12-01')); // pierwszy szacunek 03.02.2027 – za daleko
+  assert.match(rule('2026-12-20').title, /za styczeń/);
+  st.settings.hrDone = { 'kp-rule': true };
+  assert.ok(!rule('2026-12-20'));
+  assert.ok(!hrDeadlines(st).some((d) => d.guess));
+});

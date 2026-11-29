@@ -49,7 +49,7 @@ const MSG = {
   'auth/unauthorized-domain': 'W Firebase brakuje domeny matisak2.github.io (Authentication → Settings → Authorized domains).',
   'auth/too-many-requests': 'Za dużo prób – spróbuj za kilka minut.',
   'auth/network-request-failed': 'Brak internetu.',
-  'permission-denied': 'Brak dostępu do bazy – trzeba dodać zasadę w konsoli Firebase (instrukcja w aplikacji).',
+  'permission-denied': 'Brak dostępu do bazy – trzeba dodać zasadę w konsoli Firebase (kopia: firebase/firestore.rules w repozytorium).',
   unavailable: 'Brak połączenia z chmurą – spróbuję ponownie później.',
 };
 const msg = (e) => MSG[e?.code] || e?.message || 'Nieznany błąd.';

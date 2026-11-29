@@ -270,21 +270,80 @@ export function nthWorkday(ctx, ym, n) {
  */
 export function hrDeadlines(state, ctx = buildContext(state)) {
   // + terminy dopisane z maili Kadr (okno „Wklej mail z Kadr”, settings.hrCustom)
-  const out = [...HR_DEADLINES, ...(state.settings.hrCustom || []).filter((d) => d && d.due && d.id)];
+  const custom = (state.settings.hrCustom || []).filter((d) => d && d.due && d.id);
+  const out = [...HR_DEADLINES, ...custom];
   const known = new Set(HR_DEADLINES.map((d) => d.id.replace(/^[a-z]+-/, '')));
   const st = state.settings;
+  const ruleOk = !!st.hrDone?.['kp-rule'];
   let ym = st.startDate.slice(0, 7);
   const last = st.endDate.slice(0, 7);
   while (ym <= last) {
     const [y, m] = ym.split('-').map(Number);
     const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
-    if (!known.has(ym) && ym > '2026-10') {
+    if (!known.has(ym) && ym > '2026-10' && !custom.some((c) => hrMailCovers(c, ym))) {
       out.push({ id: `kp-${ym}`, due: nthWorkday(ctx, next, 3), title: `Oddaj w Kadrach dokumenty za ${MONTHS_GEN[m - 1]}`,
-        detail: 'Karta czasu pracy, karta dyżurów i lista obecności (z podpisami) – termin jak za listopad (3. dzień roboczy), potwierdź w Kadrach', guess: true });
+        detail: ruleOk ? 'Karta czasu pracy, karta dyżurów i lista obecności (z podpisami) – 3. dzień roboczy miesiąca (potwierdzone w Kadrach)'
+          : 'Karta czasu pracy, karta dyżurów i lista obecności (z podpisami) – termin jak za listopad (3. dzień roboczy), potwierdź w Kadrach', guess: !ruleOk });
     }
     ym = next;
   }
   return out.sort((a, b) => (a.due < b.due ? -1 : 1));
+}
+
+const MONTH_STEMS = ['stycz', 'lut', 'mar[zc]', 'kwie', 'maj', 'czerw', 'lip', 'sierp', 'wrze', 'pa[źz]dziern', 'listopad', 'grud'];
+const DOCS_RE = /kart\w* czasu pracy|kart\w* dyżur|list\w* obecno|dokument/i;
+
+/**
+ * Czy termin z maila Kadr (settings.hrCustom) dotyczy dokumentów za miesiąc `ym` – wtedy szacunek „3. dzień roboczy”
+ * za ten miesiąc się nie pokazuje (bez dublowania). Mail musi mówić o dokumentach (karta czasu pracy / dyżurów / lista obecności).
+ * Gdy w opisie jest „za <miesiąc>” – decyduje ten miesiąc; inaczej data: od 15. dnia tego miesiąca do 10. dnia następnego.
+ */
+export function hrMailCovers(c, ym) {
+  const text = `${c.title || ''} ${c.detail || ''}`;
+  if (!c.due || !DOCS_RE.test(text)) return false;
+  const m = Number(ym.slice(5, 7));
+  const named = MONTH_STEMS.map((stem, i) => (new RegExp(`\\bza\\s+${stem}`, 'i').test(text) ? i + 1 : 0)).filter(Boolean);
+  if (named.length) return named.includes(m);
+  const [y] = ym.split('-').map(Number);
+  const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
+  return c.due >= `${ym}-15` && c.due <= `${next}-10`;
+}
+
+/** Sesja LEK dla daty: luty → „wiosna RRRR”, wrzesień → „jesień RRRR” (tak jak settings.lek.session). */
+export function lekSessionOf(date) {
+  return `${Number(date.slice(5, 7)) <= 6 ? 'wiosna' : 'jesień'} ${date.slice(0, 4)}`;
+}
+
+/**
+ * Opłata za LEK w danej sesji: { need: 'tak' | 'nie' | '', paid }.
+ * Zapis: settings.lek.fees[sesja] (ankieta LEK – każde zadeklarowane podejście, okno „Zapis na LEK”);
+ * starszy zapis feeNeeded/feePaid dotyczy sesji settings.lek.session.
+ */
+export function lekFee(lek, session) {
+  const f = lek?.fees?.[session];
+  if (f) return { need: f.need || '', paid: !!f.paid };
+  if (lek && session === lek.session) return { need: lek.feeNeeded || '', paid: !!lek.feePaid };
+  return { need: '', paid: false };
+}
+
+/** Podejścia do LEK zadeklarowane w aktywnym planie nauki (ankieta) + termin z ustawień: [{ date, session }]. */
+export function declaredLekExams(state) {
+  const st = state.study || {};
+  const p = (st.plans || []).find((x) => x.id === st.activePlan && !x.archived);
+  const sv = p?.survey || {};
+  const dates = [state.settings.lek?.examDate, sv.examDate, ...(sv.finalLater ? [...(sv.midExams || []).map((m) => m?.date), sv.finalDate] : [])];
+  const seen = new Map();
+  for (const d of dates.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '')).sort()) {
+    const s = lekSessionOf(d);
+    if (!seen.has(s)) seen.set(s, { date: d, session: s });
+  }
+  return [...seen.values()];
+}
+
+/** Ostatni dzień zapisów w SMK na sesję (art. 14a: do 30.11 – sesja wiosenna, do 15.07 – jesienna). */
+export function lekRegistrationEnd(session) {
+  const [kind, y] = session.split(' ');
+  return kind === 'wiosna' ? `${Number(y) - 1}-11-30` : `${y}-07-15`;
 }
 
 /** Lista ostrzeżeń i przypomnień do pokazania na ekranie "Dziś". */
@@ -294,22 +353,73 @@ export function alerts(sum) {
   const today = sum.today;
 
   const lek = settings.lek || {};
+  const hrDone = settings.hrDone || {};
+  const sesOfLabel = (label) => /\((wiosna|jesień) (\d{4})\)/.exec(label)?.slice(1).join(' ') || null;
   (lek.deadlines || []).forEach((dl, idx) => {
     if (dl.done || (lek.registered && dl.label.startsWith('Zgłoszenie na LEK (wiosna'))) return;
-    // Opłata: pomijamy, gdy wpisano „nie trzeba płacić” albo „opłacone”
-    if (lek.registered && dl.label.startsWith('Opłata za LEK (wiosna') && (lek.feeNeeded === 'nie' || lek.feePaid)) return;
+    // Opłata: tylko gdy przy tym podejściu wybrano „płatny” (ankieta LEK albo „Zapis na LEK”) i jeszcze nie opłacono.
+    // Pierwsze zgłoszenie jest bezpłatne – bez wyboru nie przypominamy (art. 14a ust. 8 i 11).
+    if (dl.label.startsWith('Opłata za LEK')) {
+      const f = lekFee(lek, sesOfLabel(dl.label) || lek.session);
+      if (f.need !== 'tak' || f.paid) return;
+    }
     const left = toNum(dl.date) - toNum(today);
     const reg = dl.label.startsWith('Zgłoszenie na LEK (wiosna');
     if (left >= 0 && left <= 30) out.push({ level: left <= 7 ? 'urgent' : 'warn', icon: '📝', title: dl.label, detail: left === 0 ? 'Dziś!' : `Zostało ${left} ${left === 1 ? 'dzień' : 'dni'}`, date: dl.date, idx, action: reg ? 'lek-reg' : 'deadline-done' });
   });
   // Po zapisie: czy trzeba zapłacić? (art. 14a ust. 8 i 11 – opłata od 2. zgłoszenia, chyba że 1. niezdany/nieprzystąpienie)
-  if (lek.registered && !lek.feeNeeded && lek.examDate && today <= lek.examDate) {
+  if (lek.registered && !lekFee(lek, lek.session).need && lek.examDate && today <= lek.examDate) {
     out.push({ level: 'info', icon: '💳', action: 'lek-reg', title: 'LEK: sprawdź w SMK, czy musisz zapłacić',
       detail: 'Pierwsze zgłoszenie jest bezpłatne; opłata od kolejnego – do 5 dni roboczych po końcu zapisów. Wpisz odpowiedź w „Zapis na LEK”.' });
   }
+  // Podejścia zadeklarowane w ankiecie LEK, dla których nie ma zapisanych terminów (np. wiosna 2028): zapisy i opłata
+  const covered = new Set((lek.deadlines || []).map((dl) => sesOfLabel(dl.label)).filter(Boolean));
+  const exams = declaredLekExams(sum.ctx.state);
+  for (const ex of exams) {
+    if (covered.has(ex.session) || ex.date < today) continue;
+    const regEnd = lekRegistrationEnd(ex.session);
+    const regLeft = toNum(regEnd) - toNum(today);
+    if (regLeft >= 0 && regLeft <= 30 && !hrDone[`lek-reg-${ex.session}`]) {
+      out.push({ level: regLeft <= 7 ? 'urgent' : 'warn', icon: '📝', action: 'hr-done', id: `lek-reg-${ex.session}`,
+        title: `Zgłoszenie na LEK (${ex.session}) w SMK – ostatni dzień ${regEnd.slice(8)}.${regEnd.slice(5, 7)}`, detail: regLeft === 0 ? 'Dziś!' : `Zostało ${regLeft} ${regLeft === 1 ? 'dzień' : 'dni'}` });
+    }
+    const f = lekFee(lek, ex.session);
+    if (f.need === 'tak' && !f.paid && !hrDone[`lek-fee-${ex.session}`]) {
+      let due = regEnd;
+      for (let k = 0; k < 5;) { due = addDays(due, 1); if (!isWeekend(due) && !statutoryOff(sum.ctx, due)) k++; }
+      const left = toNum(due) - toNum(today);
+      if (left >= 0 && left <= 30) {
+        out.push({ level: left <= 7 ? 'urgent' : 'warn', icon: '💳', action: 'hr-done', id: `lek-fee-${ex.session}`,
+          title: `Opłata za LEK (${ex.session}) – do ${due.slice(8)}.${due.slice(5, 7)}`, detail: `Wybrałeś „płatny” w ankiecie LEK · zostało ${left} ${left === 1 ? 'dzień' : 'dni'}` });
+      }
+    }
+  }
+  // Termin LEK podaje CEM kilka miesięcy wcześniej – przypomnienie, żeby wpisać prawdziwą datę (sesja jesienna od 1.04, wiosenna od 1.09)
+  {
+    const sessions = new Set([...exams.map((x) => x.session), ...covered]);
+    if (lek.examDate) sessions.delete(lekSessionOf(lek.examDate));
+    for (const s of sessions) {
+      const regEnd = lekRegistrationEnd(s);
+      const [kind, y] = s.split(' ');
+      const from = kind === 'wiosna' ? `${Number(y) - 1}-09-01` : `${y}-04-01`;
+      if (today >= from && today <= regEnd && !hrDone[`lek-date-${s}`]) {
+        out.push({ level: 'info', icon: '🗓', action: 'hr-done', id: `lek-date-${s}`, title: `Termin LEK (${s}) – sprawdź, czy CEM już go podał`,
+          detail: 'Strona cem.edu.pl → LEK. Gdy termin będzie znany, wpisz go w LEK → Plan → Ankieta (jeśli się wybierasz) i stuknij „Zrobione”.' });
+      }
+    }
+  }
   // Terminy Kadr USK2 (karty czasu pracy, dyżurów, listy obecności)
-  const hrDone = settings.hrDone || {};
-  for (const d of hrDeadlines(sum.ctx.state)) {
+  const hrList = hrDeadlines(sum.ctx.state);
+  // Termin „3. dzień roboczy” to szacunek z maila za listopad – raz potwierdź w Kadrach (Zrobione = potwierdzone)
+  if (!hrDone['kp-rule']) {
+    const g = hrList.find((d) => d.guess && !hrDone[d.id] && d.due >= today);
+    if (g && toNum(g.due) - toNum(today) <= 45) {
+      out.push({ level: 'info', icon: '☎️', action: 'hr-done', id: 'kp-rule', doneLabel: 'Potwierdzone ✓',
+        title: `Potwierdź w Kadrach termin dokumentów za ${MONTHS_GEN[Number(g.id.slice(-2)) - 1] || 'kolejne miesiące'}`,
+        detail: `Aplikacja zakłada 3. dzień roboczy następnego miesiąca (pierwszy: ${g.due.slice(8)}.${g.due.slice(5, 7)}), tak jak za listopad. Inny termin? Wklej mail z Kadr: Więcej → Terminy Kadr.` });
+    }
+  }
+  for (const d of hrList) {
     const left = toNum(d.due) - toNum(today);
     if (!hrDone[d.id] && left >= 0 && left <= 21) {
       const ym = /^kp-(\d{4}-\d{2})$/.exec(d.id)?.[1];

@@ -67,15 +67,6 @@ export function renderMore(state, today = todayIso()) {
     </div></div>`;
 }
 
-const RULE = `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /stazysta/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}`;
-
 function syncCard() {
   const s = syncStatus();
   const t = s.lastAt ? s.lastAt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -98,11 +89,6 @@ function syncCard() {
         <button class="btn" data-act="sync-up">Załóż konto (pierwszy raz)</button>
       </div>
       ${s.error ? `<div class="seg-err">${esc(s.error)}</div>` : ''}`}
-    <details class="course-list"><summary>Ustawienia Firebase (już zrobione)</summary>
-      <p class="hint small">Projekt <b>kalendarz-stazysty</b>: logowanie e-mailem włączone, baza Firestore z zasadą „każdy widzi tylko swoje dane”. Kopia zasad: <code>firebase/firestore.rules</code> w repozytorium.</p>
-      <pre class="rule">${esc(RULE)}</pre>
-      <button class="btn" data-act="copy-rule">Kopiuj zasady</button>
-    </details>
   </div>`;
 }
 
@@ -298,7 +284,7 @@ export function handleMoreClick(e, ctx) {
     const r = buildIcsExport(st, ctx.today(), act === 'ics-new' ? (st.meta.icsSent || {}) : null);
     if (!r.count) { ctx.toast('Nic nowego – kalendarz jest aktualny ✓'); return true; }
     download(act === 'ics-new' ? 'staz-zmiany.ics' : 'kalendarz-stazu.ics', r.text, 'text/calendar;charset=utf-8');
-    st.meta = { ...st.meta, icsSent: r.sent };
+    st.meta = { ...st.meta, icsSent: r.sent, icsSentAt: new Date().toISOString() };
     ctx.save(); ctx.render();
     ctx.toast(`Plik gotowy (${r.count} ${r.count === 1 ? 'wydarzenie' : 'wydarzeń'}) – stuknij „Dodaj wszystko”.`);
     return true;
@@ -337,10 +323,6 @@ export function handleMoreClick(e, ctx) {
     try { data = snapshotData(sr.dataset.snapRestore); } catch (err) { alert(err.message); return true; }
     if (!confirm('Przywrócić tę kopię? Obecne dane zostaną zastąpione (ale najpierw zapiszę je jako kopię – można cofnąć).')) return true;
     replaceWithUndo(ctx, data, 'przed przywróceniem kopii automatycznej', 'Przywrócono kopię ✓');
-    return true;
-  }
-  if (act === 'copy-rule') {
-    navigator.clipboard?.writeText(RULE).then(() => ctx.toast('Skopiowano ✓'), () => ctx.toast('Zaznacz tekst i skopiuj ręcznie'));
     return true;
   }
   if (act === 'backup') {

@@ -69,6 +69,14 @@ Pokazuje bloki stażu, dni robocze, święta, urlop, kursy OIL, odrabianie, dyż
   + terminy z maili: Więcej → „📋 Terminy Kadr” → „Wklej mail z Kadr” (`js/hrmail.js` `parseHrMail`, `js/hrmail-ui.js`) → `settings.hrCustom`.
 - `weekSummary` (engine) – karta „Ten tydzień” na Dziś. `helpBox` (blocks-ui) – „Jak korzystać z tego ekranu” na każdej zakładce.
 - LEK: `settings.lek.registered/registeredAt/smkNo/feeNeeded/feePaid` (okno „Zapis na LEK”), `study.extras` (doktorat, publikacje – art. 16c ust. 10 pkt 1).
+  Opłata osobno dla każdego podejścia: `settings.lek.fees[sesja]` = {need: 'tak'|'nie'|'', paid} (ankieta LEK – „Bezpłatny / Płatny / Nie wiem”
+  przy każdym terminie; sesja = `lekSessionOf(data)`, np. „wiosna 2027”); `lekFee` czyta też stary zapis feeNeeded/feePaid (sesja `settings.lek.session`).
+  Przypomnienie o opłacie TYLKO przy „płatny” i nieopłaconym. Podejścia z ankiety bez zapisanych terminów (np. wiosna 2028) – zapisy i opłata liczone
+  (`declaredLekExams`, `lekRegistrationEnd`), odhaczanie w `settings.hrDone` (`lek-reg-…`, `lek-fee-…`, `lek-date-…` – „sprawdź termin w CEM”: jesień od 1.04, wiosna od 1.09).
+- Terminy Kadr: termin z maila o dokumentach zastępuje szacunek za ten miesiąc (`hrMailCovers`); `hrDone['kp-rule']` = „3. dzień roboczy” potwierdzony w Kadrach.
+- Ekran Dziś: Pilne → Teraz → Plan na dziś → Na dziś (3 + „Pokaż jeszcze”) → dyżury → kafelki → karta rozwijanych wierszy (`fold`: Ten tydzień, Cały staż,
+  Rezerwa, Święta, Mosty); otwarte wiersze zapamiętane w `localStorage['kalendarz-stazysty-ui']` (wygoda, nie dane). Przypomnienie „Wyślij zmiany do Kalendarza”
+  (`icsAlert`): tylko gdy eksport był używany, są zmiany i od `meta.icsSentAt` minął tydzień.
 - `js/duties-ui.js` – zakładka Dyżury (logika: `dutyMonth`, `dutyRoomOn`, `dutyTotals`, `proposeDuties`, `dutyDayIssues`, `proposalShortfall` w engine.js) + karta dyżurów do druku wg wzoru USK2 (`dutySheetHtml`).
   Propozycja: TYLKO pełne dyżury 5 h 05 / 5 h, tylko w dni bez `dutyDayIssues`, od dziś (`from`); brak części normy → komunikat (nie „kawałek” dyżuru).
   Dyżur w złym dniu (weekend, święto/dzień wolny, przerwa, kurs/nieobecność, poza stażem, rezerwa, blok bez dyżurów) → ⚠️ w liście, kalendarzu, oknie dnia i na Dziś.
