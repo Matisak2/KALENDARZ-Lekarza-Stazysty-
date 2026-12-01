@@ -141,7 +141,7 @@ export function buildAttendance(state, ym) {
     const abs = ctx.absence.get(d);
     let code = '';
     if (inStaz && !free && abs) code = abs.kind === 'course' ? 'SZ' : (ABS_CODE[abs.type] || 'NU');
-    return { day: Number(d.slice(8)), date: d, wd: WD[new Date(`${d}T00:00:00Z`).getUTCDay()], shaded: free || !inStaz, code, note: off ? off.label : '' };
+    return { day: Number(d.slice(8)), date: d, wd: WD[new Date(`${d}T00:00:00Z`).getUTCDay()], shaded: free || !inStaz, free, code, note: off ? off.label : '' };
   });
   return { ym, year: y, month: MONTHS_GEN[m - 1], monthLabel: `${MONTHS_GEN[m - 1]} ${y}`, rows, name: st.personal?.name || '', group: st.group || '' };
 }

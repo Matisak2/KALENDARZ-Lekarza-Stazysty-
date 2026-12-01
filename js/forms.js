@@ -143,20 +143,24 @@ export async function kartaCanvas(state, ym) {
 
 /* ---------- Lista obecności (WZÓR - Lista obecności.xlsx, Wydanie 5) ---------- */
 
-/** Lista obecności; `blank` = czysty wzór USK2 (in blanco): bez nazwiska, miesiąca, kodów i zacienień – do wypełnienia ręcznie. */
+/**
+ * Lista obecności. `blank` = in blanco: miesiąc, rok i zacienione dni wolne (weekendy, święta, dni wolne za soboty, dni spoza miesiąca)
+ * jak na zwykłej liście, ale bez nazwiska i bez kodów nieobecności – do wypełnienia ręcznie.
+ */
 export async function listaCanvas(state, ym, { blank = false } = {}) {
   const { c, ctx } = await page('lista');
-  if (blank) return c;
   const a = buildAttendance(state, ym);
   const g = GEO.lista;
   const o = { scale: SCALE.lista };
   for (let d = 1; d <= 31; d++) {
     const row = 9 + d;
     const r = a.rows[d - 1];
-    if (!r || r.shaded) shade(ctx, ...band(g, g[`A${row}`], g[`AF${row}`], g[`A${row + 1}`] || [0, g[`A${row}`][1] + (g[`A${row}`][1] - g[`A${row - 1}`][1])]));
-    if (r?.code) text(ctx, r.code, g[`B${row}`], { ...o, align: 'center', valign: 'center' });
+    // in blanco: zacieniamy tylko dni wolne z kalendarza (nie dni poza stażem)
+    const shaded = blank ? !r || r.free : !r || r.shaded;
+    if (shaded) shade(ctx, ...band(g, g[`A${row}`], g[`AF${row}`], g[`A${row + 1}`] || [0, g[`A${row}`][1] + (g[`A${row}`][1] - g[`A${row - 1}`][1])]));
+    if (r?.code && !blank) text(ctx, r.code, g[`B${row}`], { ...o, align: 'center', valign: 'center' });
   }
-  const [first, ...rest] = String(a.name || '').trim().split(/\s+/).filter(Boolean);
+  const [first, ...rest] = (blank ? '' : String(a.name || '')).trim().split(/\s+/).filter(Boolean);
   text(ctx, (first || '').toUpperCase(), g.C6, { ...o, rot: 90 });
   text(ctx, rest.join(' ').toUpperCase(), g.D6, { ...o, rot: 90 });
   text(ctx, String(a.year), g.A7, { ...o, rot: 90 });

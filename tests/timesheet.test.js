@@ -131,3 +131,15 @@ test('Wypłata za miesiąc: pensja + dyżury (125%) brutto; dni L4 tylko jako in
   assert.equal(p.sickDays, 2);
   assert.equal(p.unpaidDays, 0);
 });
+
+test('Lista obecności: flaga „free” (dni wolne z kalendarza) – do listy in blanco', () => {
+  const st = defaultState();
+  st.events.push({ id: 'u', type: 'urlop', start: '2026-12-02', end: '2026-12-02' });
+  const a = buildAttendance(st, '2026-12');
+  const by = (d) => a.rows.find((r) => r.date === d);
+  assert.equal(by('2026-12-05').free, true); // sobota
+  assert.equal(by('2026-12-23').free, true); // dzień wolny za 26.12 (sobota)
+  assert.equal(by('2026-12-24').free, true); // Wigilia
+  assert.equal(by('2026-12-02').free, false); // urlop – dzień roboczy (kod UW tylko na zwykłej liście)
+  assert.equal(by('2026-12-02').code, 'UW');
+});
