@@ -143,10 +143,12 @@ export async function kartaCanvas(state, ym) {
 
 /* ---------- Lista obecności (WZÓR - Lista obecności.xlsx, Wydanie 5) ---------- */
 
-export async function listaCanvas(state, ym) {
+/** Lista obecności; `blank` = czysty wzór USK2 (in blanco): bez nazwiska, miesiąca, kodów i zacienień – do wypełnienia ręcznie. */
+export async function listaCanvas(state, ym, { blank = false } = {}) {
+  const { c, ctx } = await page('lista');
+  if (blank) return c;
   const a = buildAttendance(state, ym);
   const g = GEO.lista;
-  const { c, ctx } = await page('lista');
   const o = { scale: SCALE.lista };
   for (let d = 1; d <= 31; d++) {
     const row = 9 + d;

@@ -133,7 +133,8 @@ export function openTimesheet(state, today, ctx, ym) {
           <div class="card-label" style="margin-top:12px">Komplet do Kadr (${esc(k.monthLabel)})</div>
           <button class="btn primary" data-pack>📄 Wszystko naraz (PDF): karta czasu pracy + karta dyżurów + lista obecności</button>
           <div class="quick two"><button class="btn" data-print-duty>📄 Karta dyżurów</button><button class="btn" data-print-att>📄 Lista obecności</button></div>
-          <p class="hint small">Lista obecności wg wzoru USK2 (Wydanie 5): Twoje imię i nazwisko w kolumnie 1, w dniu nieobecności kod (UW, ZL, SZ…), dni wolne zacienione. Miejsca na podpisy i pieczątkę są puste.</p>
+          <button class="btn" data-print-att-blank>📄 Lista obecności – pusta (in blanco)</button>
+          <p class="hint small">Lista obecności wg wzoru USK2 (Wydanie 5): Twoje imię i nazwisko w kolumnie 1, w dniu nieobecności kod (UW, ZL, SZ…), dni wolne zacienione. Miejsca na podpisy i pieczątkę są puste. „Pusta (in blanco)” = czysty wzór bez nazwiska, miesiąca, kodów i zacienień – do wypełnienia ręcznie.</p>
         </div>
         <div class="ts-preview">${timesheetHtml(k)}</div>
       </div></div>`;
@@ -153,6 +154,7 @@ export function openTimesheet(state, today, ctx, ym) {
       return draw();
     }
     if (e.target.closest('[data-print-duty]')) return savePdf(() => dyzuryCanvas(state, curYm), `Karta dyżurów ${label}`, ctx.toast);
+    if (e.target.closest('[data-print-att-blank]')) return savePdf(() => listaCanvas(state, curYm, { blank: true }), 'Lista obecności – pusta (in blanco)', ctx.toast);
     if (e.target.closest('[data-print-att]')) return savePdf(() => listaCanvas(state, curYm), `Lista obecności ${label}`, ctx.toast);
     if (e.target.closest('[data-print]')) {
       const k = buildTimesheet(state, curYm);
